@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeCascade, deriveState, type DominoEvent, type NodeId, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
-import { Crest, ReportSheet, ServiceRow, useLongPress } from "./ui/components";
+import { Crest, DetailsSheet, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
-import { COLUMNS, fmtAbout, GROUPS, STATUS_WORD } from "./ui/format";
+import { COLUMNS, fmtAbout, fmtAgo, GROUPS, STATUS_WORD } from "./ui/format";
 
 interface Banner {
   id: number;
   text: string;
   undo?: () => void;
+  details?: () => void;
 }
 interface Toast {
   id: number;
@@ -29,6 +30,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
   const [menu, setMenu] = useState(false);
+  const [details, setDetails] = useState<{ nodeId: NodeId; status: "working" | "struggling" | "failed"; number: number } | null>(null);
   /** nodeId -> position in the falling sequence, while a domino ripple is playing. */
   const [ripple, setRipple] = useState<Map<NodeId, number>>(new Map());
   const rippleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -116,7 +118,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   // ---- actions ----
   function afterReport(nodeId: NodeId, status: "working" | "struggling" | "failed"): string {
     const name = nodeById.get(nodeId)!.name;
-    if (status !== "failed") return `Thanks. ${name} marked ${STATUS_WORD[status]}.`;
+    if (status !== "failed") return `${name} marked ${STATUS_WORD[status]}.`;
     const t = Date.now();
     const pr = computeCascade(scenario, deriveState(scenario, store.events, t), t);
     const atRisk = scenario.nodes
@@ -124,8 +126,8 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       .sort((a, b) => pr[a.id].failAt! - pr[b.id].failAt!);
     const next = atRisk.find((n) => n.critical) ?? atRisk[0];
     return next
-      ? `Thanks. Because ${name} is not working, ${next.name} may stop in ${fmtAbout(pr[next.id].minutesLeft ?? 0)}.`
-      : `Thanks. ${name} marked not working.`;
+      ? `Because ${name} is not working, ${next.name} may stop in ${fmtAbout(pr[next.id].minutesLeft ?? 0)}.`
+      : `${name} marked not working.`;
   }
 
   /** Watch the dominoes fall: each affected service topples in turn, with a clack and a buzz. */
@@ -162,19 +164,70 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     return { state: states[id], pred: preds[id] };
   }
 
-  function file(nodeId: NodeId, status: "working" | "struggling" | "failed", backupRunning?: boolean, note?: string) {
+  /** This device's next report number (shown on the form and the receipt). */
+  function nextNumber() {
+    const me = store.identity.deviceId;
+    return store.events.filter((e) => e.deviceId === me && (e.kind === "report" || e.kind === "restored")).length + 1;
+  }
+
+  /** What the form shows: last report, what it runs on, what stops if it stops. */
+  function formContext(nodeId: NodeId): FormContext {
+    const node = nodeById.get(nodeId)!;
+    const broken: StateMap = { ...states, [nodeId]: { status: "failed", reportedAt: now, confidence: 1 } };
+    const after = computeCascade(scenario, broken, now);
+    const keepsRunning = scenario.nodes
+      .filter((n) => n.id !== nodeId && after[n.id].failAt !== undefined && after[n.id].cause.includes(nodeId))
+      .sort((a, b) => after[a.id].failAt! - after[b.id].failAt!)
+      .map((n) => ({ id: n.id, name: n.name, sector: n.sector }));
+    const st = states[nodeId];
+    const me = store.identity.deviceId;
+    const lastReport =
+      st.reportedAt !== undefined
+        ? {
+            word: st.restored ? "Fixed" : st.status === "unknown" ? "Not known" : STATUS_WORD[st.status],
+            tone: st.restored || st.status === "working" ? "ok" : st.status === "failed" ? "bad" : "warn",
+            by: st.byDevice === me ? "You" : store.nameOf(st.byDevice ?? "?"),
+            ago: fmtAgo(now - st.reportedAt),
+            note: st.note,
+          }
+        : undefined;
+    return {
+      number: nextNumber(),
+      deviceName: store.identity.deviceName,
+      runsOn: node.dependsOn.map((g) => g.anyOf.flatMap((id) => (nodeById.get(id) ? [{ name: nodeById.get(id)!.name, sector: nodeById.get(id)!.sector }] : []))),
+      keepsRunning,
+      lastReport,
+    };
+  }
+
+  function file(nodeId: NodeId, status: "working" | "struggling" | "failed") {
     const prev = states[nodeId];
-    const ev = store.append({ kind: "report", nodeId, status, ...(backupRunning !== undefined ? { backupRunning } : {}), ...(note ? { note } : {}) });
+    const number = nextNumber();
+    const ev = store.append({ kind: "report", nodeId, status });
     setSelected(null);
     if (status === "failed") playRipple(nodeId, [ev.id]);
-    showBanner(afterReport(nodeId, status), () => undoTo(nodeId, prev));
+    showBanner(
+      `Report No. ${String(number).padStart(4, "0")} filed. ${afterReport(nodeId, status)}`,
+      () => undoTo(nodeId, prev),
+      () => setDetails({ nodeId, status, number }),
+    );
+  }
+
+  /** Details never edit the log: they add a fuller copy of the same report. */
+  function saveDetails(d: { note?: string; backupRunning?: boolean }) {
+    if (!details) return;
+    if (d.note || d.backupRunning !== undefined)
+      store.append({ kind: "report", nodeId: details.nodeId, status: details.status, ...(d.note ? { note: d.note } : {}), ...(d.backupRunning !== undefined ? { backupRunning: d.backupRunning } : {}) });
+    setDetails(null);
+    setBanner(null);
+    pushToast("Details added to the report");
   }
 
   function restore(nodeId: NodeId) {
     const prev = states[nodeId];
     store.append({ kind: "restored", nodeId });
     setSelected(null);
-    showBanner(`Thanks. ${nodeById.get(nodeId)!.name} marked fixed.`, () => undoTo(nodeId, prev));
+    showBanner(`Report filed. ${nodeById.get(nodeId)!.name} marked fixed.`, () => undoTo(nodeId, prev));
   }
 
   /** Undo never edits the log: it appends the previous status again. */
@@ -191,9 +244,9 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     pushToast("Undone");
   }
 
-  function showBanner(text: string, undo?: () => void) {
+  function showBanner(text: string, undo?: () => void, details?: () => void) {
     const id = ++seqRef.current;
-    setBanner({ id, text, undo });
+    setBanner({ id, text, undo, details });
     setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 10_000);
   }
 
@@ -272,7 +325,8 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
           state={states[selected]}
           pred={preds[selected]}
           now={now}
-          onReport={(s, b, note) => file(selected, s, b, note)}
+          ctx={formContext(selected)}
+          onReport={(s) => file(selected, s)}
           onRestored={() => restore(selected)}
           onClose={() => setSelected(null)}
         />
@@ -282,7 +336,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
         <div className="banner" data-testid="banner">
           <span>{banner.text}</span>
           <span className="banner-note">Saved. It will be shared with other devices when they are nearby.</span>
-          {banner.undo && <button className="btn" onClick={banner.undo}>Undo</button>}
+          <span className="banner-actions">
+            {banner.details && <button className="btn" onClick={banner.details}>Add details</button>}
+            {banner.undo && <button className="btn btn-ghost-light" onClick={banner.undo}>Undo</button>}
+          </span>
         </div>
       )}
 
@@ -301,6 +358,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
             <button className="btn-text" onClick={() => setMenu(false)}>Cancel</button>
           </div>
         </div>
+      )}
+
+      {details && (
+        <DetailsSheet node={nodeById.get(details.nodeId)!} number={details.number} onSave={saveDetails} onClose={() => setDetails(null)} />
       )}
 
       {showSettings && <SettingsSheet rt={rt} onClose={() => { setShowSettings(false); rerender(); }} />}

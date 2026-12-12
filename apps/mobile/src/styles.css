@@ -126,7 +126,7 @@ input { font: inherit; }
 .txt-unknown { color: var(--unk); }
 
 .big-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.big { border: 2.5px solid var(--ink); border-radius: 4px; padding: 20px 12px; font-family: var(--head); font-weight: 700; font-size: 26px; letter-spacing: 1.5px; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 4px 4px 0 var(--ink); }
+.big { border: 2.5px solid var(--ink); border-radius: 4px; padding: 16px 12px; font-family: var(--head); font-weight: 700; font-size: 26px; letter-spacing: 1.5px; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 4px 4px 0 var(--ink); }
 .big:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 .big:disabled { opacity: 0.45; }
 .big.ok { background: var(--ok); color: var(--paper-2); }
@@ -162,6 +162,40 @@ input { font: inherit; }
 .field { display: flex; flex-direction: column; gap: 6px; color: var(--ink-soft); font-family: var(--type); }
 .diag { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--ink-soft); display: flex; flex-direction: column; gap: 2px; border-top: 1.5px dashed var(--rule); padding-top: 10px; }
 .btn { border-radius: 3px; padding: 10px 16px; font-weight: 600; }
+
+/* ---- Form CD-1: the report form ---- */
+.sheet.form { position: relative; gap: 12px; padding-top: 0; }
+.form-strip { display: flex; justify-content: space-between; margin: 0 -28px; padding: 6px 28px; background: var(--ink); color: var(--paper); font-family: var(--head); font-weight: 500; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
+.form-typed { font-family: var(--type); font-size: 15px; color: var(--ink-soft); margin-top: 4px; }
+.form-fields { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+.field-box { border: 1.5px solid var(--ink); background: var(--card); padding: 8px 12px 10px; min-height: 96px; background-image: repeating-linear-gradient(transparent 0 25px, rgba(28, 42, 68, 0.08) 25px 26px); }
+.field-label { font-family: var(--head); font-weight: 700; font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ink-soft); border-bottom: 1px solid var(--rule); padding-bottom: 3px; margin-bottom: 5px; }
+.field-value { font-family: var(--head); font-weight: 700; font-size: 20px; text-transform: uppercase; letter-spacing: 0.5px; }
+.field-note { font-family: var(--type); font-size: 14px; color: var(--ink-soft); margin-top: 2px; }
+.field-list { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.field-item { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--sans); font-size: 15px; font-weight: 500; }
+.field-item span { display: inline-flex; align-items: center; gap: 4px; }
+.field-item em { font-family: var(--type); font-style: normal; color: var(--ink-soft); }
+.field-item svg { color: var(--ink-soft); flex-shrink: 0; }
+.field-box.stakes { border-color: var(--bad); border-width: 2px; }
+.field-box.stakes .field-label { color: var(--bad); }
+
+/* REPORTED stamp slammed onto the form */
+.filed-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(251, 246, 234, 0.35); pointer-events: all; }
+.filed-stamp { border: 6px double currentColor; padding: 10px 34px 12px; text-align: center; transform: rotate(-8deg); animation: slam 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) both; background: rgba(251, 246, 234, 0.85); mix-blend-mode: multiply; }
+.filed-top { font-family: var(--stencil); font-weight: 700; font-size: 26px; letter-spacing: 10px; text-transform: uppercase; }
+.filed-word { font-family: var(--head); font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: 3px; text-transform: uppercase; }
+.filed-no { font-family: var(--type); font-size: 18px; margin-top: 4px; }
+.stamp-failed { color: var(--bad); }
+.stamp-struggling { color: var(--warn); }
+.stamp-working { color: var(--ok); }
+@keyframes slam { 0% { transform: scale(2.6) rotate(-20deg); opacity: 0; } 60% { transform: scale(0.94) rotate(-7deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); } }
+.sheet.form.is-filed .big-buttons, .sheet.form.is-filed .form-fields { filter: saturate(0.6); }
+
+.big-chip { padding: 14px 20px; font-size: 18px; }
+.banner-actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 10px; }
+.banner .banner-actions .btn { grid-row: auto; grid-column: auto; }
+.banner .btn-ghost-light { background: transparent; color: var(--paper); border: 2px solid rgba(242, 234, 214, 0.6); }
 
 @media (prefers-reduced-motion: reduce) { .row-item.topple, .row-item.topple .row-status { animation: none; } }
 @media (max-width: 1000px) { .list { grid-template-columns: repeat(2, 1fr); } }
