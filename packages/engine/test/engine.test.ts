@@ -1,0 +1,291 @@
+import { describe, expect, it } from "vitest";
+import scenarioJson from "../../scenario/manchester.json";
+import {
+  chunkEvents,
+  computeCascade,
+  confidenceForAge,
+  deriveState,
+  inferSilence,
+  mergeEvents,
+  missingFor,
+  nextSeq,
+  restorationPlan,
+  singlePointsOfFailure,
+  versionVector,
+  whatIf,
+  type DominoEvent,
+  type Scenario,
+  type StateMap,
+} from "../src";
+
+const sc = scenarioJson as Scenario;
+const MIN = 60_000;
+const T = 1_700_000_000_000;
+
+let counter = 0;
+function report(nodeId: string, status: "working" | "struggling" | "failed", ts: number, deviceId = "d1", extra = {}): DominoEvent {
+  counter++;
+  return { kind: "report", id: `${deviceId}:${counter}`, deviceId, seq: counter, ts, nodeId, status, ...extra };
+}
+function restored(nodeId: string, ts: number, deviceId = "d1"): DominoEvent {
+  counter++;
+  return { kind: "restored", id: `${deviceId}:${counter}`, deviceId, seq: counter, ts, nodeId };
+}
+const predict = (events: DominoEvent[], now: number) => computeCascade(sc, deriveState(sc, events, now), now);
+
+describe("computeCascade", () => {
+  it("no reports: everything working, nothing predicted", () => {
+    const p = predict([], T);
+    for (const n of sc.nodes) {
+      expect(p[n.id].status).toBe("working");
+      expect(p[n.id].failAt).toBeUndefined();
+    }
+  });
+
+  it("substation north fails: immediate and buffered failures", () => {
+    const p = predict([report("substation-north", "failed", T)], T);
+    expect(p["substation-north"].status).toBe("failed");
+    expect(p["water-pump"].failAt).toBe(T);
+    expect(p["water-pump"].status).toBe("failed");
+    expect(p["telecom-exchange"].failAt).toBe(T + 120 * MIN);
+    expect(p["mast-a"].failAt).toBe(T + 240 * MIN);
+    expect(p["mast-a"].status).toBe("struggling");
+    expect(p["mast-a"].minutesLeft).toBe(240);
+    expect(p["substation-south"].failAt).toBeUndefined();
+  });
+
+  it("chained buffers: water tower then hospital", () => {
+    const p = predict([report("substation-north", "failed", T)], T);
+    expect(p["water-tower"].failAt).toBe(T + 180 * MIN);
+    // power is fine via the OR group (south ok), water is lost at T+180
+    expect(p.hospital.failAt).toBe(T + 180 * MIN + 720 * MIN);
+    expect(p.hospital.cause).toEqual(["substation-north", "water-pump", "water-tower", "hospital"]);
+    // mast B: south ok, but telephone exchange dies at T+120, then 240 battery
+    expect(p["mast-b"].failAt).toBe(T + 120 * MIN + 240 * MIN);
+  });
+
+  it("OR group: hospital power fails only when both substations go", () => {
+    const p = predict([report("substation-north", "failed", T), report("substation-south", "failed", T + 30 * MIN)], T + 30 * MIN);
+    // power group fails at max(T, T+30) = T+30, earlier than water (T+180)
+    expect(p.hospital.failAt).toBe(T + 30 * MIN + 720 * MIN);
+    expect(p.hospital.cause).toEqual(["substation-south", "hospital"]);
+  });
+
+  it("cause chain picks the earliest route", () => {
+    const p = predict([report("substation-north", "failed", T)], T);
+    // direct power loss at T (+60) beats water route (T+180 +60)
+    expect(p["care-home"].failAt).toBe(T + 60 * MIN);
+    expect(p["care-home"].cause).toEqual(["substation-north", "care-home"]);
+  });
+
+  it("passes of time turn predictions into failures", () => {
+    const p = predict([report("substation-north", "failed", T)], T + 121 * MIN);
+    expect(p["telecom-exchange"].status).toBe("failed");
+    expect(p["mast-a"].status).toBe("struggling");
+    expect(p["mast-a"].minutesLeft).toBe(119);
+  });
+
+  it("cycle safety", () => {
+    const cyc: Scenario = {
+      id: "c",
+      name: "c",
+      nodes: [
+        { id: "a", name: "A", sector: "power", critical: true, position: { x: 0, y: 0 }, dependsOn: [{ anyOf: ["b"] }], bufferMinutes: 10 },
+        { id: "b", name: "B", sector: "power", critical: true, position: { x: 0, y: 0 }, dependsOn: [{ anyOf: ["a"] }], bufferMinutes: 0 },
+      ],
+    };
+    const healthy = computeCascade(cyc, deriveState(cyc, [], T), T);
+    expect(healthy.a.failAt).toBeUndefined();
+    const st = deriveState(cyc, [report("a", "failed", T)], T);
+    const p = computeCascade(cyc, st, T);
+    expect(p.a.failAt).toBe(T);
+    expect(p.b.failAt).toBe(T);
+  });
+
+  it("restored after failed brings downstream back", () => {
+    const p = predict([report("substation-north", "failed", T), restored("substation-north", T + 10 * MIN)], T + 10 * MIN);
+    for (const n of sc.nodes) expect(p[n.id].failAt).toBeUndefined();
+    expect(p["water-pump"].status).toBe("working");
+  });
+
+  it("restored node with dependency still down refills its buffer", () => {
+    const ev = [report("substation-north", "failed", T), report("telecom-exchange", "failed", T + 5 * MIN), restored("telecom-exchange", T + 60 * MIN)];
+    const p = predict(ev, T + 60 * MIN);
+    expect(p["telecom-exchange"].failAt).toBe(T + 60 * MIN + 120 * MIN);
+  });
+
+  it("backupRunning means already on buffer", () => {
+    const p = predict([report("hospital", "working", T, "d1", { backupRunning: true })], T);
+    expect(p.hospital.failAt).toBe(T + 720 * MIN);
+    expect(p.hospital.cause).toEqual(["hospital"]);
+  });
+
+  it("is fast enough to run on every tap", () => {
+    const st = deriveState(sc, [report("substation-north", "failed", T)], T);
+    const t0 = performance.now();
+    for (let i = 0; i < 100; i++) computeCascade(sc, st, T);
+    expect((performance.now() - t0) / 100).toBeLessThan(5);
+  });
+});
+
+describe("whatIf", () => {
+  it("does not modify the real state and marks changes inferred", () => {
+    const st = deriveState(sc, [], T);
+    const snapshot = JSON.stringify(st);
+    const p = whatIf(sc, st, ["substation-north"], T);
+    expect(JSON.stringify(st)).toBe(snapshot);
+    expect(p["substation-north"].status).toBe("failed");
+    expect(p["substation-north"].inferred).toBe(true);
+    expect(p["water-pump"].inferred).toBe(true);
+    expect(p["substation-south"].inferred).toBe(false);
+  });
+});
+
+describe("singlePointsOfFailure", () => {
+  it("ranks substation north first with at least 3 critical dependents", () => {
+    const s = singlePointsOfFailure(sc);
+    expect(s[0].nodeId).toBe("substation-north");
+    expect(s[0].dependentCriticalCount).toBeGreaterThanOrEqual(3);
+    expect(s[0].dependents).not.toContain("substation-north");
+  });
+});
+
+describe("restorationPlan", () => {
+  it("ranks substation north as the best repair", () => {
+    const ev = [report("substation-north", "failed", T), report("telecom-exchange", "failed", T)];
+    const plan = restorationPlan(sc, deriveState(sc, ev, T), T);
+    expect(plan[0].nodeId).toBe("substation-north");
+    expect(plan[0].servicesSaved).toBeGreaterThan(plan[1].servicesSaved);
+  });
+  it("is empty when nothing is reported failed", () => {
+    expect(restorationPlan(sc, deriveState(sc, [], T), T)).toEqual([]);
+  });
+});
+
+describe("deriveState and decay", () => {
+  it("latest report wins by (ts,id)", () => {
+    const st = deriveState(sc, [report("hospital", "failed", T + 5), report("hospital", "struggling", T)], T + 10);
+    expect(st.hospital.status).toBe("failed");
+  });
+  it("reset clears everything before it", () => {
+    const ev: DominoEvent[] = [
+      report("substation-north", "failed", T),
+      { kind: "reset", id: "d2:1", deviceId: "d2", seq: 1, ts: T + 1, scenarioId: sc.id },
+      report("hospital", "struggling", T + 2),
+    ];
+    const st = deriveState(sc, ev, T + 3);
+    expect(st["substation-north"].status).toBe("working");
+    expect(st.hospital.status).toBe("struggling");
+  });
+  it("ignores reports for unknown nodes", () => {
+    expect(() => deriveState(sc, [report("nope", "failed", T)], T)).not.toThrow();
+  });
+  it("confidence decays: 1 at 5 min, ~0.6 at 35 min, 0.2 at 90 min", () => {
+    expect(confidenceForAge(5 * MIN)).toBe(1);
+    expect(confidenceForAge(35 * MIN)).toBeCloseTo(0.6, 5);
+    expect(confidenceForAge(90 * MIN)).toBe(0.2);
+    const st = deriveState(sc, [report("hospital", "struggling", T)], T + 35 * MIN);
+    expect(st.hospital.confidence).toBeCloseTo(0.6, 5);
+    expect(st["water-pump"].confidence).toBe(1);
+  });
+});
+
+// ---------- sync ----------
+
+function randomEvents(rand: () => number, n: number): DominoEvent[] {
+  const out: DominoEvent[] = [];
+  const devs = ["a", "b", "c"];
+  for (let i = 0; i < n; i++) {
+    const d = devs[Math.floor(rand() * 3)];
+    const seq = 1 + Math.floor(rand() * 20);
+    out.push({ kind: "report", id: `${d}:${seq}`, deviceId: d, seq, ts: T + seq * 1000, nodeId: "hospital", status: "failed" });
+  }
+  return out;
+}
+function rng(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+describe("merge properties", () => {
+  it("commutative, associative, idempotent, no duplicates", () => {
+    const r = rng(42);
+    for (let i = 0; i < 200; i++) {
+      const a = randomEvents(r, 10), b = randomEvents(r, 10), c = randomEvents(r, 10);
+      expect(mergeEvents(a, b)).toEqual(mergeEvents(b, a));
+      expect(mergeEvents(a, mergeEvents(b, c))).toEqual(mergeEvents(mergeEvents(a, b), c));
+      const aa = mergeEvents(a, []);
+      expect(mergeEvents(aa, aa)).toEqual(aa);
+      expect(new Set(aa.map((e) => e.id)).size).toBe(aa.length);
+    }
+  });
+
+  it("versionVector is contiguous and missingFor returns exactly what they lack", () => {
+    const mk = (d: string, seq: number): DominoEvent => ({ kind: "heartbeat", id: `${d}:${seq}`, deviceId: d, seq, ts: T + seq, deviceName: d });
+    const mine = [mk("a", 1), mk("a", 2), mk("a", 3), mk("b", 1)];
+    const theirs = [mk("a", 1), mk("a", 3)]; // gap at 2
+    const v = versionVector(theirs);
+    expect(v).toEqual({ a: 1 });
+    const missing = missingFor(mine, v).map((e) => e.id);
+    expect(missing).toEqual(["a:2", "a:3", "b:1"]);
+    expect(mergeEvents(theirs, missingFor(mine, v)).length).toBe(4);
+    expect(nextSeq(mine, "a")).toBe(4);
+    expect(nextSeq(mine, "zzz")).toBe(1);
+  });
+
+  it("chunkEvents keeps every event and respects the size limit", () => {
+    const r = rng(7);
+    const ev = mergeEvents(randomEvents(r, 400), []);
+    const chunks = chunkEvents(ev, 2000);
+    expect(chunks.flat()).toEqual(ev);
+    for (const c of chunks) expect(JSON.stringify(c).length).toBeLessThanOrEqual(2000);
+  });
+});
+
+describe("sync soak: 3 devices, random links, 1000 rounds", () => {
+  it("all logs converge", () => {
+    const r = rng(1234);
+    const logs: Record<string, DominoEvent[]> = { a: [], b: [], c: [] };
+    const names = Object.keys(logs);
+    for (let round = 0; round < 1000; round++) {
+      const d = names[Math.floor(r() * 3)];
+      if (r() < 0.5) {
+        const seq = nextSeq(logs[d], d);
+        logs[d] = mergeEvents(logs[d], [{ kind: "report", id: `${d}:${seq}`, deviceId: d, seq, ts: T + round, nodeId: sc.nodes[Math.floor(r() * sc.nodes.length)].id, status: "failed" }]);
+      }
+      if (r() < 0.3) {
+        // a random pair meets; messages may be dropped
+        const x = names[Math.floor(r() * 3)], y = names[Math.floor(r() * 3)];
+        if (x !== y) {
+          const toY = missingFor(logs[x], versionVector(logs[y])).filter(() => r() > 0.2);
+          const toX = missingFor(logs[y], versionVector(logs[x])).filter(() => r() > 0.2);
+          logs[y] = mergeEvents(logs[y], toY);
+          logs[x] = mergeEvents(logs[x], toX);
+        }
+      }
+    }
+    // final full meetings with no drops
+    for (let i = 0; i < 2; i++)
+      for (const x of names)
+        for (const y of names) if (x !== y) logs[y] = mergeEvents(logs[y], missingFor(logs[x], versionVector(logs[y])));
+    expect(logs.a).toEqual(logs.b);
+    expect(logs.b).toEqual(logs.c);
+    const states = names.map((n) => JSON.stringify(deriveState(sc, logs[n], T + 2000)));
+    expect(new Set(states).size).toBe(1);
+  });
+});
+
+describe("inferSilence", () => {
+  it("flags a quiet device's area after the threshold", () => {
+    const hb: DominoEvent = { kind: "heartbeat", id: "t2:1", deviceId: "t2", seq: 1, ts: T, deviceName: "Tablet 2", area: ["water-pump"] };
+    expect(inferSilence(sc, [hb], T + 60_000)).toEqual([]);
+    const s = inferSilence(sc, [hb], T + 4 * MIN);
+    expect(s[0].area).toEqual(["water-pump"]);
+    expect(s[0].deviceName).toBe("Tablet 2");
+  });
+});
+
+// keep StateMap import used for type-checking helpers
+export type _S = StateMap;

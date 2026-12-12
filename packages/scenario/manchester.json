@@ -1,0 +1,19 @@
+{
+  "id": "manchester-v1",
+  "name": "Manchester (fictional, illustrative)",
+  "nodes": [
+    { "id": "substation-north", "name": "Substation North", "sector": "power", "critical": true, "position": { "x": 260, "y": 130 }, "dependsOn": [], "bufferMinutes": 0 },
+    { "id": "substation-south", "name": "Substation South", "sector": "power", "critical": true, "position": { "x": 760, "y": 130 }, "dependsOn": [], "bufferMinutes": 0 },
+    { "id": "telecom-exchange", "name": "Telephone Exchange", "sector": "telecoms", "critical": true, "position": { "x": 510, "y": 290 }, "dependsOn": [{ "anyOf": ["substation-north"] }], "bufferMinutes": 120, "bufferLabel": "battery" },
+    { "id": "mast-a", "name": "Mobile Mast A", "sector": "telecoms", "critical": true, "position": { "x": 330, "y": 430 }, "dependsOn": [{ "anyOf": ["substation-north"] }, { "anyOf": ["telecom-exchange"] }], "bufferMinutes": 240, "bufferLabel": "battery" },
+    { "id": "mast-b", "name": "Mobile Mast B", "sector": "telecoms", "critical": true, "position": { "x": 700, "y": 430 }, "dependsOn": [{ "anyOf": ["substation-south"] }, { "anyOf": ["telecom-exchange"] }], "bufferMinutes": 240, "bufferLabel": "battery" },
+    { "id": "water-pump", "name": "Water Pumping Station", "sector": "water", "critical": true, "position": { "x": 90, "y": 320 }, "dependsOn": [{ "anyOf": ["substation-north"] }], "bufferMinutes": 0 },
+    { "id": "water-tower", "name": "Water Tower", "sector": "water", "critical": true, "position": { "x": 90, "y": 590 }, "dependsOn": [{ "anyOf": ["water-pump"] }], "bufferMinutes": 180, "bufferLabel": "water tank" },
+    { "id": "hospital", "name": "City Hospital", "sector": "health", "critical": true, "position": { "x": 430, "y": 700 }, "dependsOn": [{ "anyOf": ["substation-north", "substation-south"] }, { "anyOf": ["water-tower"] }], "bufferMinutes": 720, "bufferLabel": "generator" },
+    { "id": "care-home", "name": "Care Home", "sector": "health", "critical": true, "position": { "x": 200, "y": 860 }, "dependsOn": [{ "anyOf": ["substation-north"] }, { "anyOf": ["water-tower"] }], "bufferMinutes": 60, "bufferLabel": "backup supplies" },
+    { "id": "road-bridge", "name": "Road Bridge (lifting)", "sector": "transport", "critical": false, "position": { "x": 640, "y": 590 }, "dependsOn": [{ "anyOf": ["substation-north"] }], "bufferMinutes": 0 },
+    { "id": "fuel-depot", "name": "Fuel Depot", "sector": "fuel", "critical": true, "position": { "x": 900, "y": 700 }, "dependsOn": [{ "anyOf": ["substation-south"] }, { "anyOf": ["road-bridge"] }], "bufferMinutes": 480, "bufferLabel": "stock" },
+    { "id": "traffic-control", "name": "Traffic Control", "sector": "transport", "critical": false, "position": { "x": 900, "y": 300 }, "dependsOn": [{ "anyOf": ["substation-north"] }, { "anyOf": ["telecom-exchange"] }], "bufferMinutes": 30, "bufferLabel": "UPS" },
+    { "id": "control-room", "name": "Council Control Room", "sector": "gov", "critical": true, "position": { "x": 700, "y": 880 }, "dependsOn": [{ "anyOf": ["substation-north", "fuel-depot"] }, { "anyOf": ["telecom-exchange"] }], "bufferMinutes": 360, "bufferLabel": "generator" }
+  ]
+}

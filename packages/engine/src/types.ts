@@ -1,0 +1,96 @@
+// Shared contract (plan.md section 2.2). Change only with agreement of all 3 devs.
+
+export type NodeId = string;
+export type DeviceId = string;
+export type Status = "working" | "struggling" | "failed" | "unknown";
+
+export type Sector = "power" | "telecoms" | "water" | "health" | "transport" | "fuel" | "gov";
+
+export interface ServiceNode {
+  id: NodeId;
+  /** Plain words, shown on screen. */
+  name: string;
+  sector: Sector;
+  /** Counts towards single-point-of-failure scores. */
+  critical: boolean;
+  /** Map coordinates, 0..1000 on both axes. */
+  position: { x: number; y: number };
+  /** Each group is REQUIRED; inside a group ANY one member is enough (OR). */
+  dependsOn: { anyOf: NodeId[] }[];
+  /** Minutes this node survives after losing a required group. 0 = fails immediately. */
+  bufferMinutes: number;
+  bufferLabel?: string;
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  nodes: ServiceNode[];
+}
+
+interface EventBase {
+  /** `${deviceId}:${seq}`, globally unique without a server. */
+  id: string;
+  deviceId: DeviceId;
+  /** Per-device counter starting at 1. */
+  seq: number;
+  /** Epoch ms. */
+  ts: number;
+}
+
+export interface ReportEvent extends EventBase {
+  kind: "report";
+  nodeId: NodeId;
+  status: Exclude<Status, "unknown">;
+  backupRunning?: boolean;
+  note?: string;
+}
+
+export interface RestoredEvent extends EventBase {
+  kind: "restored";
+  nodeId: NodeId;
+}
+
+export interface HeartbeatEvent extends EventBase {
+  kind: "heartbeat";
+  deviceName: string;
+  /** Nodes this device normally reports on (used by Silence as Signal). */
+  area?: NodeId[];
+}
+
+export interface ResetEvent extends EventBase {
+  kind: "reset";
+  scenarioId: string;
+}
+
+/** The ONLY thing devices exchange. Append-only, never edited. */
+export type DominoEvent = ReportEvent | RestoredEvent | HeartbeatEvent | ResetEvent;
+
+export interface NodeState {
+  status: Status;
+  reportedAt?: number;
+  byDevice?: DeviceId;
+  /** 0..1, decays with report age. 1 when there is no report (default healthy town). */
+  confidence: number;
+  backupRunning?: boolean;
+  note?: string;
+  /** True when the latest event for this node was a "restored". */
+  restored?: boolean;
+}
+
+export type StateMap = Record<NodeId, NodeState>;
+
+export interface Prediction {
+  status: Status;
+  /** Epoch ms; undefined = not predicted to fail. */
+  failAt?: number;
+  minutesLeft?: number;
+  /** Chain from root cause to this node, e.g. ["substation-north","water-pump"]. */
+  cause: NodeId[];
+  /** True when from silence or what-if: show as lower confidence. */
+  inferred: boolean;
+}
+
+export type PredictionMap = Record<NodeId, Prediction>;
+
+export type VersionVector = Record<DeviceId, number>;
