@@ -302,7 +302,7 @@ export function ReportsLog(props: {
   };
 
   const via = (e: LogEntry) => {
-    if (e.deviceId === props.me) return "Filed on this tablet";
+    if (e.deviceId === props.me) return "Filed on this device";
     if (!e.source) return "Received earlier";
     if (e.source === "Base station") return "Received from the control room";
     return `Received directly from ${e.source} (no internet)`;
