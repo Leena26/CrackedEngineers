@@ -57,19 +57,19 @@ Needs: a laptop. Can test without the tablet using `npm run sim`. Doesn't need a
 
 ### 2.1 Show the new report details on the dashboard. **Do first**
 The tablet now sends optional `photo`, `details` and `detailsFor` on report events (types in `packages/engine/src/types.ts`). The dashboard ignores them at the moment.
-- [ ] Fold `detailsFor` events into the report they belong to. Copy the logic of `buildLog` in `apps/mobile/src/ui/reports.tsx`.
-- [ ] Show the photo thumbnail and details in the hover card and the timeline: how known, hazards, people affected, anyone hurt, vehicle access, GPS.
-- [ ] Show `howKnown` as source grading ("Seen first-hand" / "Second-hand" / "Unconfirmed"). It's a strong Intelligence Evolved point.
-- [ ] Add a simulator script that sends a report with details and a small photo, so this can be tested and demoed without the tablet.
+- [x] Fold `detailsFor` events into the report they belong to. Copy the logic of `buildLog` in `apps/mobile/src/ui/reports.tsx`.
+- [x] Show the photo thumbnail and details in the hover card and the timeline: how known, hazards, people affected, anyone hurt, vehicle access, GPS.
+- [x] Show `howKnown` as source grading ("Seen first-hand" / "Second-hand" / "Unconfirmed"). It's a strong Intelligence Evolved point.
+- [x] Add a simulator script that sends a report with details and a small photo, so this can be tested and demoed without the tablet.
 
 ### 2.2 Demo polish
-- [ ] A clear **"No internet in use · LAN only"** banner.
-- [ ] A clear **REPLAY** badge whenever `npm run sim -- --replay` is used.
-- [ ] Readable from across a table and in a screen recording (large text, high contrast).
+- [x] A clear **"No internet in use · LAN only"** banner.
+- [x] A clear **REPLAY** badge whenever `npm run sim -- --replay` is used.
+- [x] Readable from across a table and in a screen recording (large text, high contrast).
 
 ### 2.3 Base station ready for the room
-- [ ] A one-page "how to start it" note: hotspot on with mobile data off, `npm run dev:base` on port **8080**, the IP to type into the tablet.
-- [ ] The base station prints its LAN IP clearly at start-up so it can be read out during setup.
+- [x] A one-page "how to start it" note: hotspot on with mobile data off, `npm run dev:base` on port **8080**, the IP to type into the tablet.
+- [x] The base station prints its LAN IP clearly at start-up so it can be read out during setup.
 
 ---
 

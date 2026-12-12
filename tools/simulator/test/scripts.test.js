@@ -29,3 +29,10 @@ test("replay labels reports only", () => {
   assert.equal(labelReplay({ kind: "report", note: "x" }, false).note, "x");
   assert.equal(labelReplay({ kind: "reset" }, true).note, undefined);
 });
+
+test("details script carries source grading, a small photo and a follow-up", () => {
+  const reports = SCRIPTS.details.filter((s) => s.event.kind === "report");
+  assert.ok(reports.some((s) => s.event.details?.howKnown === "seen"));
+  assert.ok(reports.some((s) => s.event.detailsFor === "$prev"));
+  for (const s of reports) if (s.event.photo) assert.ok(s.event.photo.startsWith("data:image/") && s.event.photo.length < 20_000);
+});

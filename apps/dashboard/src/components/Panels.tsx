@@ -1,38 +1,78 @@
 import { useEffect, useRef, useState } from "react";
 import { checkRequests, corroborate, type Corroboration } from "@domino/engine";
-import { sendCheckRequest } from "../data/send";
+import { CONTROL_ROOM_ID, sendCheckRequest } from "../data/send";
 import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
-import { ago, clock, countdown, nameOf } from "../format";
+import { ago, countdown, nameOf } from "../format";
+import { buildReports, GRADE } from "../data/reports";
 import { STATUS_COLOR } from "./Graph";
 
 type P = { view: DominoView };
 
-/** Four-Minute Warning: everything predicted to fail, soonest first. */
-export function WarningBoard({ view }: P) {
-  const { scenario, predictions, now } = view;
-  const rows = scenario.nodes
-    .map((n) => ({ n, p: predictions[n.id] }))
-    .filter(({ p }) => p?.failAt !== undefined)
+/** Overview: how bad is it, what fails next, what to do first. Nothing else. */
+export function OverviewPanel({ view, onSelect, onFix }: P & { onSelect: (id: NodeId) => void; onFix: (id: NodeId) => void }) {
+  const { scenario, predictions, restoration, now } = view;
+  const nodes = scenario.nodes.map((n) => ({ n, p: predictions[n.id] }));
+  const down = nodes.filter(({ p }) => p?.status === "failed");
+  const atRisk = nodes
+    .filter(({ p }) => p?.status !== "failed" && p?.failAt !== undefined)
     .sort((a, b) => a.p.failAt! - b.p.failAt!);
+  const ok = nodes.length - down.length - atRisk.length;
+  const fix = restoration.find((r) => r.servicesSaved > 0);
+
   return (
-    <section className="panel">
-      <h2>Four-Minute Warning</h2>
-      {rows.length === 0 && <p className="muted">All services holding. No failures predicted.</p>}
-      <ul className="rows">
-        {rows.map(({ n, p }) => {
-          const left = p.failAt! - now;
-          return (
-            <li key={n.id} className={left <= 0 ? "failed" : left < 60 * 60_000 ? "soon" : ""}>
-              <span className="dot" style={{ background: STATUS_COLOR[p.status] }} />
-              <span className="name">{n.name}</span>
-              <span className="time">{left <= 0 ? "FAILED" : countdown(left)}</span>
-              {left > 0 && n.bufferLabel && <span className="sub">on {n.bufferLabel}</span>}
-            </li>
-          );
-        })}
-      </ul>
+    <section className="panel overview">
+      <div className="tally">
+        <div className="t bad"><b>{down.length}</b>failed</div>
+        <div className="t warn-t"><b>{atRisk.length}</b>at risk</div>
+        <div className="t ok"><b>{ok}</b>OK</div>
+      </div>
+
+      {down.length === 0 && atRisk.length === 0 && <p className="calm">All services holding. Nothing predicted to fail.</p>}
+
+      {down.length > 0 && (
+        <p className="down-now"><span>Down now</span> {down.map(({ n }) => n.name).join(" · ")}</p>
+      )}
+
+      {view.silence.length > 0 && (
+        <div className="no-contact">
+          <span className="q">?</span>
+          <div>
+            <p className="nc-k">No contact · possibly failed <i>(inference)</i></p>
+            {view.silence.map((q) => (
+              <p key={q.deviceId}>
+                <b>{q.deviceName.split(",")[0]} silent {silentFor(q.silentForMs)}</b> · {q.area.map((id) => nameOf(scenario, id)).join(", ")}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {fix && (
+        <button className="fix" onClick={() => onFix(fix.nodeId)}>
+          <span className="fix-k">Fix first</span>
+          <span className="fix-t">Repair {nameOf(scenario, fix.nodeId)}</span>
+          <span className="fix-s">saves {fix.servicesSaved} service{fix.servicesSaved === 1 ? "" : "s"} in the next 12 h</span>
+        </button>
+      )}
+
+      {atRisk.length > 0 && (
+        <>
+          <h2>Four-Minute Warning</h2>
+          <ul className="rows">
+            {atRisk.map(({ n, p }) => {
+              const left = p.failAt! - now;
+              return (
+                <li key={n.id} className={`click ${left < 60 * 60_000 ? "soon" : ""}`} onClick={() => onSelect(n.id)}>
+                  <span className="name">{n.name}<small>{n.bufferLabel ? ` on ${n.bufferLabel}` : ""}</small></span>
+                  <span className="time">{countdown(left)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
@@ -105,13 +145,39 @@ export function RiskPanel({ view, selected, onSelect }: P & { selected: NodeId |
   );
 }
 
-/** Restore lens: what to fix first (stretch, Phase 4). */
-export function RestorePanel({ view, onSelect }: P & { onSelect: (id: NodeId) => void }) {
+/** "45s" / "4 min" for how long a device has been quiet. */
+export const silentFor = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60_000)} min`);
+
+const HORIZON = 12 * 60 * 60_000;
+const failingWithin = (preds: Record<NodeId, Prediction>, now: number) =>
+  Object.values(preds).filter((p) => p.failAt !== undefined && p.failAt - now <= HORIZON).length;
+
+/** Restore lens: what to fix first, and a Before / After toggle for the top repair. */
+export function RestorePanel({ view, real, onSelect, after, setAfter }: P & {
+  real: DominoView; onSelect: (id: NodeId) => void; after: boolean; setAfter: (on: boolean) => void;
+}) {
   const { scenario, restoration } = view;
+  const top = real.restoration[0];
+  const before = failingWithin(real.predictions, real.now);
+  const afterN = failingWithin(real.predictionsAfterFix, real.now);
   return (
     <section className="panel">
       <h2>Fix This First</h2>
       {restoration.length === 0 && <p className="muted">Nothing to repair.</p>}
+      {top && (
+        <>
+          <div className="ba">
+            <button className={!after ? "on" : ""} onClick={() => setAfter(false)}>Now</button>
+            <button className={after ? "on ok" : ""} onClick={() => setAfter(true)}>After repairing {nameOf(scenario, top.nodeId)}</button>
+          </div>
+          <div className="ba-sum">
+            <div className="bad"><b>{before}</b>now</div>
+            <span className="arrow">→</span>
+            <div className="good"><b>{afterN}</b>after repair</div>
+            <p>services down or failing within 12 h</p>
+          </div>
+        </>
+      )}
       <ul className="rows">
         {restoration.map((r, i) => (
           <li key={r.nodeId} className="click" onClick={() => onSelect(r.nodeId)}>
@@ -125,32 +191,57 @@ export function RestorePanel({ view, onSelect }: P & { onSelect: (id: NodeId) =>
   );
 }
 
-export function LensPanel({ view, lens, selected, onSelect }: P & { lens: Lens; selected: NodeId | null; onSelect: (id: NodeId) => void }) {
+export function LensPanel({ view, real, lens, selected, onSelect, onFix, after, setAfter }: P & {
+  real: DominoView; lens: Lens; selected: NodeId | null; onSelect: (id: NodeId) => void; onFix: (id: NodeId) => void;
+  after: boolean; setAfter: (on: boolean) => void;
+}) {
   if (lens === "cascade") return <CascadePanel view={view} selected={selected} />;
   if (lens === "risk") return <RiskPanel view={view} selected={selected} onSelect={onSelect} />;
-  if (lens === "restore") return <RestorePanel view={view} onSelect={onSelect} />;
-  return <WarningBoard view={view} />;
+  if (lens === "restore") return <RestorePanel view={view} real={real} onSelect={onSelect} after={after} setAfter={setAfter} />;
+  return <OverviewPanel view={view} onSelect={onSelect} onFix={onFix} />;
 }
 
-export function DevicesPanel({ view }: P) {
-  const last = new Map<string, { name: string; ts: number }>();
-  for (const e of view.events) {
-    const prev = last.get(e.deviceId);
-    const name = e.kind === "heartbeat" ? e.deviceName : prev?.name ?? e.deviceId;
-    if (!prev || e.ts > prev.ts) last.set(e.deviceId, { name, ts: e.ts });
-    else if (e.kind === "heartbeat") prev.name = e.deviceName;
-  }
+/** Masthead badge: are the field teams still reporting? Ochre if any has gone quiet for 3+ min. */
+export function DevicesBadge({ view }: P) {
+  const last = new Map<string, number>();
+  for (const e of view.events)
+    if (e.deviceId !== CONTROL_ROOM_ID) last.set(e.deviceId, Math.max(last.get(e.deviceId) ?? 0, e.ts));
+  const total = last.size;
+  const quiet = [...last.values()].filter((ts) => view.now - ts > 3 * 60_000).length;
+  if (total === 0) return <span className="badge down">No field devices yet</span>;
   return (
-    <section className="panel">
-      <h2>Devices</h2>
-      <ul className="rows">
-        {[...last.entries()].map(([id, d]) => {
-          const age = view.now - d.ts;
+    <span className={`badge ${quiet ? "down" : "live"}`}>
+      {quiet ? `${quiet} of ${total} devices quiet` : `${total} field device${total === 1 ? "" : "s"} reporting`}
+    </span>
+  );
+}
+
+const STATUS_WORD: Record<string, string> = { failed: "Not working", struggling: "Problems", working: "OK" };
+
+/** The last few things that came in from the field. Newest first, with source grading and photos. */
+export function LatestReports({ view }: P) {
+  const names = new Map<string, string>();
+  for (const e of view.events) if (e.kind === "heartbeat") names.set(e.deviceId, e.deviceName.split(",")[0]);
+  const items = buildReports(view.events).reverse().slice(0, 5);
+  return (
+    <section className="panel latest">
+      <h2>Latest reports</h2>
+      {items.length === 0 && <p className="muted">Nothing from the field yet.</p>}
+      <ul className="feed">
+        {items.map((e) => {
+          const who = names.get(e.deviceId) ?? e.deviceId;
+          const status = e.kind === "restored" ? "fixed" : e.status!;
+          const word = e.kind === "restored" ? "Fixed" : STATUS_WORD[e.status!];
+          const g = e.details?.howKnown ? GRADE[e.details.howKnown] : undefined;
+          const hazards = e.details?.hazards?.join(", ");
           return (
-            <li key={id} className={age > 3 * 60_000 ? "stale" : ""}>
-              <span className="dot" style={{ background: age > 3 * 60_000 ? STATUS_COLOR.unknown : STATUS_COLOR.working }} />
-              <span className="name">{d.name}</span>
-              <span className="time">{ago(age)}</span>
+            <li key={e.id} className={e.photo ? "has-photo" : ""}>
+              {e.photo && <img className="thumb" src={e.photo} alt="" />}
+              <span className="when">{ago(view.now - e.ts)}</span>
+              <b>{nameOf(view.scenario, e.nodeId)}</b> <span className={`st st-${status}`}>{word}</span>
+              {e.backupRunning ? <span className="muted"> · on backup</span> : null}
+              {g && <span className={`grade ${g.cls}`}>{g.label}</span>}
+              <i>{who}{hazards ? ` · ${hazards}` : e.note ? ` · “${e.note}”` : ""}</i>
             </li>
           );
         })}
@@ -159,33 +250,11 @@ export function DevicesPanel({ view }: P) {
   );
 }
 
-/** Teleprinter timeline: newest at the top. */
-export function Timeline({ view }: P) {
-  const { scenario } = view;
-  const lines = [...view.events]
-    .sort((a, b) => b.ts - a.ts || (a.id < b.id ? 1 : -1))
-    .filter((e) => e.kind !== "heartbeat")
-    .map((e) => {
-      const t = clock(e.ts);
-      if (e.kind === "report")
-        return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  ${nameOf(scenario, e.nodeId).toUpperCase()} ${e.status.toUpperCase()}${e.backupRunning ? " (ON BACKUP)" : ""}${e.note ? ` · ${e.note}` : ""}` };
-      if (e.kind === "restored") return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  ${nameOf(scenario, e.nodeId).toUpperCase()} RESTORED` };
-      if (e.kind === "request") return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  CHECK REQUEST: ${nameOf(scenario, e.nodeId).toUpperCase()}${e.note ? ` · ${e.note}` : ""}` };
-      return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  SCENARIO RESET` };
-    });
-  return (
-    <section className="panel timeline">
-      <h2>Teleprinter</h2>
-      <pre>{lines.length ? lines.map((l) => l.text).join("\n") : "AWAITING REPORTS..."}</pre>
-    </section>
-  );
-}
-
 /**
- * Intelligence Evolved: the four stages, lit by real activity. When the event log changes, the
- * stages light in order (the pipeline really does run in that order on each update).
+ * Intelligence Evolved: the four stages, as a thin strip. When the event log changes they light in
+ * order (the pipeline really does run in that order on each update).
  */
-export function StagesPanel({ view }: P) {
+export function StagesStrip({ view }: P) {
   const [lit, setLit] = useState(-1);
   const sig = `${view.events.length}:${view.events[view.events.length - 1]?.id ?? ""}`;
   const first = useRef(true);
@@ -197,29 +266,15 @@ export function StagesPanel({ view }: P) {
     return () => timers.forEach(clearTimeout);
   }, [sig]);
 
-  const reports = view.events.filter((e) => e.kind === "report" || e.kind === "restored").length;
-  const recentDevices = new Set(view.events.filter((e) => view.now - e.ts < 3 * 60_000).map((e) => e.deviceId)).size;
-  const preds = Object.values(view.predictions);
-  const failed = preds.filter((p) => p.status === "failed").length;
-  const atRisk = preds.filter((p) => p.status === "struggling" && p.failAt !== undefined).length;
-
   const openChecks = checkRequests(view.events).filter((r) => !r.answer).length;
-  const stages = [
-    { name: "Direction", detail: `${openChecks} check request${openChecks === 1 ? "" : "s"} open` },
-    { name: "Collection", detail: `${reports} field reports` },
-    { name: "Processing", detail: `${view.events.length} events merged` },
-    { name: "Analysis", detail: `${failed} failed · ${atRisk} at risk` },
-    { name: "Dissemination", detail: `${recentDevices} devices in sync` },
-  ];
   return (
-    <section className="panel stages">
-      {stages.map((s, i) => (
-        <div key={s.name} className={`stage ${lit >= i ? "lit" : ""}`}>
-          <span className="num">{i + 1}</span>
-          <span className="sname">{s.name}<small>{s.detail}</small></span>
-        </div>
+    <div className="stages-strip" title="Intelligence cycle: lights up as each update flows through">
+      {["Direct", "Collect", "Process", "Analyse", "Disseminate"].map((s, i) => (
+        <span key={s} className={lit >= i ? "lit" : ""}>
+          {s}{i === 0 && openChecks ? <em className="n">{openChecks}</em> : null}
+        </span>
       ))}
-    </section>
+    </div>
   );
 }
 

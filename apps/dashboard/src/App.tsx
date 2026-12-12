@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { whatIf, type NodeId } from "@domino/engine";
 import { useDominoState, useInternetCheck } from "./data/useDominoState";
+import { isReplay } from "./data/reports";
 import { Graph } from "./components/Graph";
-import { ChecksPanel, DevicesPanel, LensPanel, StagesPanel, Timeline, WhatIfPanel } from "./components/Panels";
+import { Crest } from "./components/Crest";
+import { ChecksPanel, DevicesBadge, LatestReports, LensPanel, StagesStrip, WhatIfPanel } from "./components/Panels";
 
 export type Lens = "overview" | "cascade" | "risk" | "restore";
 const LENSES: { id: Lens; label: string }[] = [
@@ -24,15 +26,18 @@ export default function App() {
   const [whatIfOn, setWhatIfOn] = useState(initialBreak.length > 0);
   const [broken, setBroken] = useState<NodeId[]>(initialBreak);
   // What-if never changes the real state: it only swaps the predictions shown.
+  const [lens, setLensState] = useState<Lens>(lensFromHash);
+  // Restore lens Before / After: show the map as if the top repair were done now.
+  const [after, setAfter] = useState(new URLSearchParams(location.search).has("after"));
   const view = useMemo(
     () => (whatIfOn && broken.length
       ? { ...live, predictions: whatIf(live.scenario, live.state, broken, live.now) }
-      : live),
-    [live, whatIfOn, broken],
+      : lens === "restore" && after ? { ...live, predictions: live.predictionsAfterFix } : live),
+    [live, whatIfOn, broken, lens, after],
   );
+  const replay = isReplay(live.events);
   const exitWhatIf = () => { setWhatIfOn(false); setBroken([]); };
   const internet = useInternetCheck();
-  const [lens, setLensState] = useState<Lens>(lensFromHash);
   const [selected, setSelected] = useState<NodeId | null>(null);
 
   useEffect(() => {
@@ -55,18 +60,25 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <h1>DOMINO <span>· CONTROL ROOM</span></h1>
-        <span className="scenario">{view.scenario.name} · illustrative data</span>
-        {view.source === "mock" && <span className="badge mock">MOCK DATA</span>}
-        {view.source === "live" && (
-          <span className={`badge ${view.connected ? "live" : "down"}`}>
-            {view.connected ? "● BASE STATION LINKED" : "○ BASE STATION LOST · retrying"}
+        <Crest size={54} />
+        <div className="brand">
+          <span className="brand-kicker">Civil Resilience · Control Room</span>
+          <span className="brand-name">DOMINO</span>
+          <span className="scenario">{view.scenario.name} · illustrative data</span>
+        </div>
+        <div className="badges">
+          <DevicesBadge view={live} />
+          {replay && <span className="badge replay">▶ REPLAY · recorded scenario</span>}
+          {view.source === "mock" && <span className="badge mock">Mock data</span>}
+          {view.source === "live" && (
+            <span className={`badge ${view.connected ? "live" : "down"}`}>
+              {view.connected ? "Base station linked" : "Base station lost · retrying"}
+            </span>
+          )}
+          <span className={`badge offline ${internet === "online" ? "alert" : ""}`}>
+            {internet === "online" ? "Internet reachable · not used" : internet === "offline" ? "No internet in use · LAN only" : "Checking network…"}
           </span>
-        )}
-        <span className={`badge offline ${internet === "online" ? "warn" : ""}`}>
-          {internet === "online" ? "Internet reachable · not used · LAN only"
-            : internet === "offline" ? "No internet in use · LAN only" : "Checking network…"}
-        </span>
+        </div>
       </header>
 
       <nav className="lenses">
@@ -75,31 +87,31 @@ export default function App() {
             {l.label}
           </button>
         ))}
+        <StagesStrip view={live} />
         <button className={`whatif ${whatIfOn ? "on-amber" : ""}`} onClick={() => (whatIfOn ? exitWhatIf() : setWhatIfOn(true))}>
-          {whatIfOn ? "What-if: ON · click to exit" : "What-if: OFF"}
+          {whatIfOn ? "What-if on · exit" : "What-if"}
         </button>
       </nav>
 
       <main className={`main ${whatIfOn ? "whatif-mode" : ""}`}>
         <Graph view={view} lens={lens} selected={whatIfOn ? null : selected} onSelect={select} broken={whatIfOn ? broken : []} />
         <aside className="side">
-          {whatIfOn ? (
-            <WhatIfPanel view={view} real={live.predictions} broken={broken}
-              onUnbreak={(id) => setBroken((b) => b.filter((x) => x !== id))} onExit={exitWhatIf} />
-          ) : (
-            <>
+          <div className="side-main">
+            {whatIfOn ? (
+              <WhatIfPanel view={view} real={live.predictions} broken={broken}
+                onUnbreak={(id) => setBroken((b) => b.filter((x) => x !== id))} onExit={exitWhatIf} />
+            ) : (
+              <>
               <ChecksPanel view={view} />
-              <LensPanel view={view} lens={lens} selected={selected} onSelect={(id) => setSelected(id)} />
-            </>
-          )}
+              <LensPanel view={view} real={live} lens={lens} selected={selected} after={after} setAfter={setAfter}
+                onSelect={(id) => { setSelected(id); if (lens === "overview") setLens("cascade"); }}
+                onFix={(id) => { setSelected(id); setLens("restore"); }} />
+              </>
+            )}
+          </div>
+          <LatestReports view={live} />
         </aside>
       </main>
-
-      <footer className="bottom">
-        <DevicesPanel view={view} />
-        <Timeline view={view} />
-        <StagesPanel view={live} />
-      </footer>
     </div>
   );
 }
