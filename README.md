@@ -42,7 +42,7 @@ npm install          # once, from the repo root
 npm test             # all tests
 ```
 
-**Tablet app in a browser.** Open two tabs to act as two devices; they sync with each other.
+**Tablet app in a browser.** Open `http://localhost:5173/?device=1` and `?device=2` in two tabs: each is a separate device (its own name and log), and they sync with each other over a browser stand-in for the radio. File in one tab and its receipt ticks "✓" for the other within about 2 s.
 
 ```bash
 npm run dev:mobile
@@ -52,11 +52,11 @@ npm run dev:mobile
 
 ```bash
 npm run dev:base                                  # base station on :8080
-npm run dev:dashboard                             # dashboard on :5173
+npm run dev:dashboard                             # dashboard on :5174
 npm run sim -- --devices 3 --script substation    # fake devices report Substation North failing
 ```
 
-More simulator scripts: `--script healthy` (reset to all green), `--script restore`, `--replay` (labelled REPLAY), `--backdate 45` (reports 45 minutes old). If the tablet app is already on port 5173, Vite will pick the next free port.
+More simulator scripts: `--script healthy` (reset to all green), `--script restore`, `--script details` (photos, GPS, source grading), `--replay` (labelled REPLAY), `--backdate 45` (reports 45 minutes old), `--once` (devices go silent afterwards: Silence as Signal). The base station also serves the built dashboard at `http://localhost:8080` (`npm run build -w @domino/dashboard`).
 
 **Android build.** Needs JDK 17 and Android SDK 34:
 
@@ -64,6 +64,6 @@ More simulator scripts: `--script healthy` (reset to all green), `--script resto
 npm run android:apk -w @domino/mobile
 ```
 
-**Hotspot demo (no internet).** Turn on a phone hotspot with mobile data off and connect the laptop and tablets to it. Run `npm run dev:base` on the laptop. On each tablet, long-press **DOMINO**, open Settings and enter `http://<laptop-ip>:8080`. The base station prints its LAN address when it starts.
+**Hotspot demo (no internet).** Turn on a phone hotspot with mobile data off and connect the laptop and tablets to it. Run `npm run dev:base` on the laptop. On each tablet, long-press **DOMINO**, open Settings and enter `http://<laptop-ip>:8080`. The base station prints its LAN address when it starts. Step by step: [docs/base-station.md](docs/base-station.md).
 
 **Pitch site.** No build step: open `demo/index.html` in a browser. To update the live copy, copy `demo/index.html`, `demo/engine.js` and `demo/img/` to the pitch-site repo.

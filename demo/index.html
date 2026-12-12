@@ -900,8 +900,10 @@
     ] },
     dash: { ar: 1.6, frame: "dash", items: [
       ["img/dash-healthy.webp", "A healthy town", "The control room sees every service, every device and the “No internet in use · LAN only” banner.", "Dashboard · all services OK"],
-      ["img/dash-cascade.webp", "After Substation North fails", "Red links show the cascade. The Four-Minute Warning counts down each service on its backup, and the teleprinter logs every step.", "Dashboard · cascade lens"],
-      ["img/dash-restore.webp", "Fix This First", "Which single repair saves the most services in the next 12 hours, with a before and after.", "Dashboard · restore lens"],
+      ["img/dash-cascade.webp", "After Substation North fails", "Red links show the cascade. The Four-Minute Warning counts down each service on its backup, and Latest reports shows each report with its photo and source grading.", "Dashboard · cascade lens"],
+      ["img/dash-restore.webp", "Fix This First", "Which single repair saves the most services in the next 12 hours, with a before and after toggle.", "Dashboard · restore lens"],
+      ["img/dash-silence.webp", "Silence as Signal", "Devices that stop checking in are evidence too. Their services turn grey with “? NO CONTACT”: possibly failed, clearly marked as inference.", "Dashboard · no contact from the field"],
+      ["img/dash-sitrep.webp", "SITREP", "One tap turns the picture into a short situation report to read out, copy or print. Every device builds the same text from the same log.", "Dashboard · situation report"],
     ] },
   };
   const stepsEl = document.getElementById("steps"), screens = document.getElementById("screens"), frame = document.getElementById("frame"), capL = document.getElementById("capL"), tourBox = document.getElementById("tourBox");
@@ -943,7 +945,7 @@
     ["Collection", "Report in seconds", "Tap a service, tap what you see. The details form follows METHANE, the UK emergency services' incident checklist: location, hazards, access, people affected, casualties, plus a photo.", ["Form CD-1 with a REPORTED stamp", "Photo and GPS, shrunk to fit one radio message", "Device heartbeats for Silence as Signal"], "img/tab-details.webp"],
     ["Processing", "One shared, graded log", "Every report is a small append-only event. Logs from many devices merge in any order and always agree. Each report carries its source: first-hand, second-hand or unconfirmed.", ["Merge and de-duplicate across devices", "Source grading on every report", "Fades after 10 minutes, bottoms out after an hour"], "img/tab-stamp.webp"],
     ["Analysis", "Explainable predictions", "A rule-based cascade engine works out what fails, when and why, in milliseconds on the tablet. Corroboration marks each service confirmed, unverified or disputed.", ["Reason chain for every prediction", "Single points of failure and Fix This First", "What-if and Silence as Signal"], "img/dash-cascade.webp"],
-    ["Dissemination", "Device to device", "Phones and tablets pass updates directly over Bluetooth and Wi-Fi (Android Nearby Connections), relaying for each other. A laptop base station feeds the dashboard over a hotspot with no internet.", ["Proven tablet ↔ phone, with photos", "Store and forward until devices meet", "Hotspot fallback: still no internet"], "img/tab-ripple.webp"],
+    ["Dissemination", "Device to device", "Phones and tablets pass updates directly over Bluetooth and Wi-Fi (Android Nearby Connections), relaying for each other. A laptop base station feeds the dashboard over a hotspot with no internet.", ["Proven tablet ↔ phone, with photos", "Delivery receipts: ✓ who has each report", "One-tap SITREP, the same on every device"], "img/dash-sitrep.webp"],
   ];
   const cyc = document.getElementById("cycle"), panel = document.getElementById("stagePanel"), fill = document.getElementById("fillbar");
   STAGES.forEach((s, i) => { const b = document.createElement("button"); b.innerHTML = `<i>${i + 1}</i><span>${s[0]}</span>`; b.addEventListener("click", () => { stage(i); clearInterval(cycTimer); }); cyc.appendChild(b); });

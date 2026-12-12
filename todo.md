@@ -43,8 +43,8 @@ Needs: the tablet, a second Android phone with Google Play services, the USB cab
 - [ ] Charge it: it was at 19%.
 
 ### 1.3 Optional, only if 1.1 and 1.2 are done
-- [ ] Draining backup gauges on "On backup" rows.
-- [ ] A "Why?" chain on the form: Substation North → Water Pump → Water Tower → Hospital.
+- [x] Draining backup gauges on "On backup" rows.
+- [x] A "Why?" chain on the form: Substation North → Water Pump → Water Tower → Hospital.
 
 ### 1.4 Before 17:00
 - [ ] Final APK built from the latest `main` (`npm run android:apk -w @domino/mobile`), installed on every demo device.
@@ -82,21 +82,21 @@ Needs: a laptop. Everything runs in a browser: `npm run dev:mobile` shows the **
 - [ ] Find out the exact submission format and where to submit.
 
 ### 3.2 Update the pitch and demo script to match what's built
-- [ ] `docs/pitch.md` demo flow, as built now:
+- [x] `docs/pitch.md` demo flow, as built now:
   - The tablet says **Not working** (not "Failed"); **what-if is on the dashboard**, not the tablet.
   - Show the moment: **REPORTED stamp → details form (photo, GPS) → domino ripple**.
   - "Fix this first" and weak spots are shown on the **dashboard**.
-- [ ] Same changes to `plan.md` §7 (demo script).
-- [ ] Add **METHANE** (the UK emergency-services incident checklist the report form follows) and **source grading** ("How do you know?"): the collection and processing stages of Intelligence Evolved.
-- [ ] Add the "who is it for" line: council staff, utility crews and volunteer responders. Opening it to residents is future work, because unverified reports could cause false cascades.
+- [x] Same changes to `plan.md` §7 (demo script).
+- [x] Add **METHANE** (the UK emergency-services incident checklist the report form follows) and **source grading** ("How do you know?"): the collection and processing stages of Intelligence Evolved.
+- [x] Add the "who is it for" line: council staff, utility crews and volunteer responders. Opening it to residents is future work, because unverified reports could cause false cascades.
 
 ### 3.3 Write-up (draft now, finish at checkpoint D)
-- [ ] The problem, and how it maps to CP6.
-- [ ] Going Dark: offline mesh plus the hotspot fallback.
-- [ ] Intelligence Evolved: collect → process → analyse → disseminate.
-- [ ] Cold War framing: civil defence, Form CD-1, Four-Minute Warning.
-- [ ] "What is real and what is illustrative": the Manchester town, dependencies and backup times are made up. The method and the offline tool are real.
-- [ ] Future work:
+- [x] The problem, and how it maps to CP6.
+- [x] Going Dark: offline mesh plus the hotspot fallback.
+- [x] Intelligence Evolved: collect → process → analyse → disseminate.
+- [x] Cold War framing: civil defence, Form CD-1, Four-Minute Warning.
+- [x] "What is real and what is illustrative": the Manchester town, dependencies and backup times are made up. The method and the offline tool are real.
+- [x] Future work:
   - signed reports and verified resident reporting
   - LoRa radio
   - QR transfer
@@ -104,17 +104,17 @@ Needs: a laptop. Everything runs in a browser: `npm run dev:mobile` shows the **
   - uncertainty ranges
   - human dependencies (staff)
   - real asset data
-- [ ] Known limitations (below), stated honestly.
+- [x] Known limitations (below), stated honestly.
 
 ### 3.4 Screenshots (browser builds, no tablet needed)
-- [ ] Tablet: home screen, Form CD-1, REPORTED stamp, details form, reports log.
-- [ ] Dashboard: healthy town, after Substation North fails, restoration and before/after, Silence as Signal.
-- [ ] Update the pitch site in `demo/` with them if time allows.
+- [x] Tablet: home screen, Form CD-1, REPORTED stamp, details form, reports log.
+- [x] Dashboard: healthy town, after Substation North fails, restoration and before/after, Silence as Signal.
+- [x] Update the pitch site in `demo/` with them if time allows.
 
 ### 3.5 Housekeeping
-- [ ] The repo is **public**: check no answers, keys or personal data are committed (look at the `NCC` branch in particular).
-- [ ] Add a short root `README.md`: what Domino is, how to run each part, where the docs are.
-- [ ] `package-lock.json` and `tools/simulator/sim.js` (file mode) have harmless local changes from `npm install`. Commit or discard.
+- [x] The repo is **public**: check no answers, keys or personal data are committed (look at the `NCC` branch in particular).
+- [x] Add a short root `README.md`: what Domino is, how to run each part, where the docs are.
+- [x] `package-lock.json` and `tools/simulator/sim.js` (file mode) have harmless local changes from `npm install`. Commit or discard.
 
 ---
 

@@ -82,19 +82,19 @@ We need two more sources of that information:
 Run with `npm test` from the repo root.
 
 - **Engine, `packages/engine/test/engine.test.ts`**
-  - [ ] `receivedBy` finds a peer from a direct vector, finds a device from its latest heartbeat `seen`, ignores an older heartbeat, never lists the creator, and treats the vector as consecutive (seq 3 with only 1–2 known means not received).
-  - [ ] `knownDevices` drops devices quiet for over 10 min and adds `control-room` when asked.
-  - [ ] A heartbeat with `seen` passes `isEvent`, and `deriveState`/`computeCascade` are unaffected.
+  - [x] `receivedBy` finds a peer from a direct vector, finds a device from its latest heartbeat `seen`, ignores an older heartbeat, never lists the creator, and treats the vector as consecutive (seq 3 with only 1–2 known means not received).
+  - [x] `knownDevices` drops devices quiet for over 10 min and adds `control-room` when asked.
+  - [x] A heartbeat with `seen` passes `isEvent`, and `deriveState`/`computeCascade` are unaffected.
 - **Tablet/phone sync, `apps/mobile/test/sync.test.ts`** (reuse `FakeRadio`)
-  - [ ] A files → B merges → **B sends a hello back** → A's `directVectors()` shows B has it, with no 15 s wait (use `helloIntervalMs: 0`).
-  - [ ] Relay A → B → C, where A and C never meet: after C's heartbeat (with `seen`) reaches A through B, `receivedBy` on A includes C.
-  - [ ] The ack is debounced: 10 quick event messages produce at most 2 acks.
-  - [ ] LAN: after a successful `tick()` against the fake server, `control-room` appears in the direct vectors.
+  - [x] A files → B merges → **B sends a hello back** → A's `directVectors()` shows B has it, with no 15 s wait (use `helloIntervalMs: 0`).
+  - [x] Relay A → B → C, where A and C never meet: after C's heartbeat (with `seen`) reaches A through B, `receivedBy` on A includes C.
+  - [x] The ack is debounced: 10 quick event messages produce at most 2 acks.
+  - [x] LAN: after a successful `tick()` against the fake server, `control-room` appears in the direct vectors.
 - **Tablet/phone UI, `apps/mobile/test/intel.test.tsx`**
-  - [ ] After filing, the banner shows `Saved on this device…` when alone. After a peer's heartbeat with `seen` is merged, it shows `✓ Phone 1`.
-  - [ ] A log card shows `Reached: ✓ Phone 1`.
+  - [x] After filing, the banner shows `Saved on this device…` when alone. After a peer's heartbeat with `seen` is merged, it shows `✓ Phone 1`.
+  - [x] A log card shows `Reached: ✓ Phone 1`.
 - **Base station, `apps/base-station/test/integration.test.ts`**
-  - [ ] The tablet's real sync code against the real base station: after one `tick()`, the tablet's receipt includes "Control room".
+  - [x] The tablet's real sync code against the real base station: after one `tick()`, the tablet's receipt includes "Control room".
 
 **Done when:** all of the above pass, and in two browser tabs of the tablet app (`npm run dev:mobile`; tabs act as two devices over the browser mesh) filing in tab 1 shows `✓` for tab 2 within about 2 s.
 
@@ -149,15 +149,15 @@ export function buildSitrep(
 
 ### Local tests (no devices)
 - **Engine, `packages/engine/test/engine.test.ts`**
-  - [ ] Healthy town: only the title and `ALL SERVICES OK`.
-  - [ ] Substation North failed (first-hand, two devices): `DOWN` lists it **first** with "confirmed by 2"; `NEXT TO FAIL` starts with the soonest critical service; `FIX FIRST: Substation North`; `WEAK SPOT` shows the right number.
-  - [ ] Second-hand only → it appears in `UNVERIFIED`. Two devices disagree → `DISPUTED`.
-  - [ ] An open check request appears in `OPEN CHECKS`; once answered, it doesn't.
-  - [ ] A device quiet past `silenceMs` appears in `SILENT`.
-  - [ ] **Same result from any device:** shuffle the event list (and merge it from two halves); the `text` is identical.
-  - [ ] Empty sections are left out; `text` is under 1,000 characters for the full substation scenario.
+  - [x] Healthy town: only the title and `ALL SERVICES OK`.
+  - [x] Substation North failed (first-hand, two devices): `DOWN` lists it **first** with "confirmed by 2"; `NEXT TO FAIL` starts with the soonest critical service; `FIX FIRST: Substation North`; `WEAK SPOT` shows the right number.
+  - [x] Second-hand only → it appears in `UNVERIFIED`. Two devices disagree → `DISPUTED`.
+  - [x] An open check request appears in `OPEN CHECKS`; once answered, it doesn't.
+  - [x] A device quiet past `silenceMs` appears in `SILENT`.
+  - [x] **Same result from any device:** shuffle the event list (and merge it from two halves); the `text` is identical.
+  - [x] Empty sections are left out; `text` is under 1,000 characters for the full substation scenario.
 - **Tablet/phone UI, `apps/mobile/test/intel.test.tsx`**
-  - [ ] Reports log → SITREP opens and shows the `DOWN` line after a failure; Copy calls the clipboard (mock `navigator.clipboard`).
+  - [x] Reports log → SITREP opens and shows the `DOWN` line after a failure; Copy calls the clipboard (mock `navigator.clipboard`).
 - **Dashboard** (optional; it has no tests yet). The engine tests cover the content. If there's time, add `vitest` and a single render test that clicks SITREP and finds the title.
 
 **Done when:** all of the above pass, and the dashboard (`npm run dev:base`, then `npm run sim -- --script substation`) shows a sitrep matching the example layout.
