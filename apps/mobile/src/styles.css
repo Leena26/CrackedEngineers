@@ -455,3 +455,12 @@ input { font: inherit; }
 .sitrep-text { margin: 16px 0; white-space: pre-wrap; font-family: var(--type); font-size: 17px; line-height: 1.5; color: var(--ink); user-select: text; -webkit-user-select: text; }
 .sitrep-actions { display: flex; gap: 12px; }
 .sitrep-actions .big { flex: 1; }
+
+/* ---- draining backup gauge ---- */
+.gauge { display: block; width: 100%; max-width: 220px; height: 7px; margin-top: 4px; border: 1.5px solid var(--ink); background: var(--paper); }
+.gauge > span { display: block; height: 100%; background: var(--warn); transition: width 1s linear; }
+.gauge.low > span { background: var(--bad); }
+
+/* ---- "Why?" chain on the form ---- */
+.why-chain { font-family: var(--head); font-weight: 500; font-size: 17px; line-height: 1.35; }
+.why-chain em { font-style: normal; color: var(--bad); font-weight: 700; }

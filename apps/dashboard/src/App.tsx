@@ -39,7 +39,8 @@ export default function App() {
   const [sitrep, setSitrep] = useState(false);
   const exitWhatIf = () => { setWhatIfOn(false); setBroken([]); };
   const internet = useInternetCheck();
-  const [selected, setSelected] = useState<NodeId | null>(null);
+  // ?select=water-tower opens with that service selected (shareable link, screenshots).
+  const [selected, setSelected] = useState<NodeId | null>(new URLSearchParams(location.search).get("select"));
 
   useEffect(() => {
     const on = () => setLensState(lensFromHash());

@@ -40,6 +40,7 @@ export function ServiceRow(props: {
       <span className="row-text">
         <span className="row-name">{props.node.name}</span>
         {s.detail && <span className={`row-hint ${s.urgent ? "urgent" : ""}`}>{s.detail}</span>}
+        <BackupGauge node={props.node} pred={props.pred} />
         {props.deviceName && <CorroBadge c={props.corro} nameOf={props.deviceName} />}
         {props.unverified && <span className="corro corro-warn">If the unverified report is true</span>}
         {props.learned && props.learned.learned !== props.learned.prior && <span className="corro learned">{learnedTag(props.learned)}</span>}
@@ -49,6 +50,18 @@ export function ServiceRow(props: {
         {s.word}
       </span>
     </button>
+  );
+}
+
+/** Draining gauge for a service running on backup: how much of its backup is left. */
+export function BackupGauge({ node, pred }: { node: ServiceNode; pred: Prediction }) {
+  if (pred.status === "failed" || pred.minutesLeft === undefined || pred.failAt === undefined || node.bufferMinutes <= 0) return null;
+  const left = Math.max(0, Math.min(1, pred.minutesLeft / node.bufferMinutes));
+  return (
+    <span className={`gauge ${left < 0.25 ? "low" : ""}`} role="meter" aria-label={`${Math.round(left * 100)}% of backup left`}
+      aria-valuenow={Math.round(left * 100)} aria-valuemin={0} aria-valuemax={100} data-testid={`gauge-${node.id}`}>
+      <span style={{ width: `${left * 100}%` }} />
+    </span>
   );
 }
 
@@ -187,6 +200,17 @@ export function ReportSheet(props: {
               </>
             )}
           </div>
+
+          {props.pred.cause.length > 1 && (
+            <div className="field-box why" data-testid="ctx-why">
+              <div className="field-label">Why?</div>
+              <div className="why-chain">
+                {props.pred.cause.map((id, i, all) => (
+                  <span key={id}>{i > 0 && <em> → </em>}{i === all.length - 1 ? <b>{node.name}</b> : (props.nameOf ?? ((x: string) => x))(id)}</span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="field-box" data-testid="ctx-runs-on">
             <div className="field-label">Runs on</div>
