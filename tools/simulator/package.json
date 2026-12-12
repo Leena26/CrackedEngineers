@@ -1,0 +1,11 @@
+{
+  "name": "@domino/simulator",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": { "domino-sim": "sim.js" },
+  "scripts": {
+    "sim": "node sim.js",
+    "test": "node --test"
+  }
+}
