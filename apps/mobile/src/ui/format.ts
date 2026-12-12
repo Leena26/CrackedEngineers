@@ -1,4 +1,4 @@
-import type { NodeState, Prediction, Sector } from "@domino/engine";
+import type { Learned, NodeState, Prediction, Sector } from "@domino/engine";
 import { STALE_THRESHOLD } from "@domino/engine";
 
 /** "about 3 hours" style, for sentences a lay user reads. Never 1:59:03. */
@@ -96,8 +96,24 @@ export function backupQuestion(label?: string): string {
   return BACKUP_WORDS[(label ?? "").toLowerCase()]?.question ?? "Is the backup working?";
 }
 
-/** "If cut off: lasts about 1 hour on its backup supplies" */
-export function backupLine(label: string | undefined, minutes: number): string {
+/**
+ * "If cut off: lasts about 1 hour on its backup supplies", plus where a field lesson changed it:
+ * "... (learned from the field; was about 1 hour)"
+ */
+export function backupLine(label: string | undefined, minutes: number, learned?: Learned): string {
   const phrase = BACKUP_WORDS[(label ?? "").toLowerCase()]?.phrase ?? "its backup";
-  return `If cut off: lasts ${fmtAbout(minutes)} on ${phrase}`;
+  const line = `If cut off: lasts ${fmtAbout(minutes)} on ${phrase}`;
+  return learned && learned.learned !== learned.prior ? `${line} (learned from the field; was ${fmtAbout(learned.prior)})` : line;
+}
+
+/** Short minutes for a tag: "42 min", "2 hours". */
+function shortMin(m: number): string {
+  if (m < 120) return `${m} min`;
+  const h = Math.round(m / 60);
+  return `${h} hours`;
+}
+
+/** Row tag: "Learned: lasts ~42 min, not 60 min" */
+export function learnedTag(l: Learned): string {
+  return `Learned: lasts ~${shortMin(l.learned)}, not ${shortMin(l.prior)}`;
 }

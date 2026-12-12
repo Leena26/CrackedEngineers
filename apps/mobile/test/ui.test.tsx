@@ -377,3 +377,55 @@ describe("reports badge", () => {
     rt.stop();
   });
 });
+
+describe("self-correcting predictions (learned from the field)", () => {
+  it("learns how long backups really last and updates every prediction, in plain words", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { rt } = await setup();
+    const MIN = 60_000;
+    const t0 = Date.now();
+    const ev = (seq: number, ts: number, body: object) => ({ id: `ph:${seq}`, deviceId: "ph", seq, ts, ...body }) as never;
+    act(() => {
+      rt.store.mergeIn(
+        [
+          // first outage: the care home ran out 42 min after the substation, the exchange after 58 min
+          ev(1, t0 - 110 * MIN, { kind: "report", nodeId: "substation-north", status: "failed" }),
+          ev(2, t0 - 68 * MIN, { kind: "report", nodeId: "care-home", status: "failed" }),
+          ev(3, t0 - 52 * MIN, { kind: "report", nodeId: "telecom-exchange", status: "failed" }),
+          ev(4, t0 - 8 * MIN, { kind: "restored", nodeId: "substation-north" }),
+          // fixed recently (fresh reports), then it goes again just now
+          ev(5, t0 - 1 * MIN, { kind: "report", nodeId: "substation-north", status: "failed" }),
+        ],
+        "Phone 1",
+      );
+    });
+    // one toast per lesson
+    expect(screen.getAllByText("Learned from the field: Care Home lasts about 50 minutes, not 1 hour. Predictions updated.")).toHaveLength(1);
+    expect(screen.getAllByText("Learned from the field: Telephone Exchange lasts about 1 hour, not 2 hours. Predictions updated.")).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(10_000)); // ripple and toasts done
+    vi.useRealTimers();
+
+    // care home: learned 51 min (mean of the plan's 60 and the 42 seen), not 60
+    const care = screen.getByTestId("tile-care-home").textContent!;
+    expect(care).toContain("Backup supplies · 50 minutes left");
+    expect(care).toContain("Learned: lasts ~51 min, not 60 min");
+    expect(screen.getByTestId("alert").textContent).toContain("Care Home may stop working in about 50 minutes");
+    // exchange learned 89 min (not 120), so the control room that runs on it is now due sooner: 89 + 360 min
+    expect(screen.getByTestId("tile-telecom-exchange").textContent).toContain("Learned: lasts ~89 min, not 2 hours");
+    expect(screen.getByTestId("tile-control-room").textContent).toContain("Generator · 7 hours left");
+    // services with nothing learned carry no tag
+    expect(screen.getByTestId("tile-hospital").textContent).not.toContain("Learned");
+
+    // the form explains it too
+    fireEvent.click(screen.getByTestId("tile-care-home"));
+    expect(screen.getByRole("dialog", { name: "Report Care Home" }).textContent).toContain(
+      "If cut off: lasts about 50 minutes on its backup supplies (learned from the field; was about 1 hour)",
+    );
+
+    // nothing new learned: no repeat toast
+    act(() => {
+      rt.store.mergeIn([ev(6, Date.now(), { kind: "heartbeat", deviceName: "Phone 1" })], "Phone 1");
+    });
+    expect(screen.queryAllByText(/Learned from the field/)).toHaveLength(0);
+  });
+});
