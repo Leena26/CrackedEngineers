@@ -52,6 +52,6 @@ export function isEvent(e: unknown): e is DominoEvent {
     typeof o.deviceId === "string" &&
     typeof o.seq === "number" &&
     typeof o.ts === "number" &&
-    (o.kind === "report" || o.kind === "restored" || o.kind === "heartbeat" || o.kind === "reset")
+    (o.kind === "report" || o.kind === "restored" || o.kind === "heartbeat" || o.kind === "reset" || o.kind === "request")
   );
 }

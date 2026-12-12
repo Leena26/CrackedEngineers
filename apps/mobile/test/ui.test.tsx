@@ -5,6 +5,7 @@ import { App } from "../src/App";
 import { TIMING } from "../src/ui/components";
 
 TIMING.stampMs = 0; // no stamp delay in tests
+TIMING.ghostTapMs = 0; // tests tap faster than people
 import { memoryKV } from "../src/lib/kv";
 import { Runtime } from "../src/lib/runtime";
 import type { MeshTransport } from "../src/sync/hub";
@@ -89,7 +90,7 @@ describe("field app (lay user)", () => {
   });
 
   it("the form explains the stakes: last report, what it runs on, what stops if it stops", async () => {
-    await setup();
+    const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     expect(screen.getByText(/Form CD-1/)).toBeTruthy();
     expect(screen.getByText("No. 0001")).toBeTruthy();
@@ -106,6 +107,13 @@ describe("field app (lay user)", () => {
     expect(keeps).toContain("Water Pumping Station"); // soonest first
     expect(keeps).toContain("more");
     expect(screen.getByTestId("ctx-runs-on").textContent).toContain("The national grid");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // a knock-on failure names its cause in plain words, never an internal id
+    act(() => {
+      rt.store.append({ kind: "report", nodeId: "substation-north", status: "failed" });
+    });
+    fireEvent.click(screen.getByTestId("tile-water-pump"));
+    expect(screen.getByTestId("ctx-last").textContent).toContain("No supply from Substation North");
   });
 
   it("last report shows who sent it, including other devices", async () => {
@@ -241,6 +249,11 @@ describe("field app (lay user)", () => {
     fireEvent.pointerDown(screen.getByTestId("title"));
     act(() => vi.advanceTimersByTime(1300));
     fireEvent.click(screen.getByRole("button", { name: "Reset demo (all devices)" }));
+    // the same tap must not fall through and open the service underneath (ghost tap)
+    TIMING.ghostTapMs = 500;
+    fireEvent.click(screen.getByTestId("tile-substation-south"));
+    expect(screen.queryByRole("dialog", { name: /Report/ })).toBeNull();
+    TIMING.ghostTapMs = 0;
     expect(rt.store.events[rt.store.events.length - 1].kind).toBe("reset");
     expect(label("substation-north")).toBe("Substation North: OK");
     vi.useRealTimers();
@@ -340,5 +353,27 @@ describe("details form with camera and GPS", () => {
     expect(await screen.findByText("No GPS fix here.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     expect(saved).toEqual({});
+  });
+});
+
+describe("reports badge", () => {
+  it("ignores reports from before the last demo reset", async () => {
+    const kv = memoryKV();
+    const rt = new Runtime(kv, { deviceId: "tab1", deviceName: "Tablet 1" }, silentRadio);
+    await rt.start();
+    render(<App rt={rt} scenario={manchester} />);
+    const t = Date.now();
+    act(() => {
+      rt.store.mergeIn(
+        [
+          { kind: "report", id: "ph:1", deviceId: "ph", seq: 1, ts: t - 5000, nodeId: "mast-b", status: "failed" },
+          { kind: "reset", id: "ph:2", deviceId: "ph", seq: 2, ts: t - 4000, scenarioId: manchester.id },
+          { kind: "report", id: "ph:3", deviceId: "ph", seq: 3, ts: t - 3000, nodeId: "hospital", status: "struggling" },
+        ],
+        "Phone 1",
+      );
+    });
+    expect(screen.getByTestId("reports-btn").textContent).toContain("1 new");
+    rt.stop();
   });
 });

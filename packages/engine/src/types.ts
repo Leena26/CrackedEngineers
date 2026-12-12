@@ -85,8 +85,19 @@ export interface ResetEvent extends EventBase {
   scenarioId: string;
 }
 
+/**
+ * Tasking (the Direction stage of the intelligence cycle): "please check this service".
+ * Additive: older devices ignore it. Answered when anyone files a report or fix for the
+ * service after the request; no extra event is needed.
+ */
+export interface RequestEvent extends EventBase {
+  kind: "request";
+  nodeId: NodeId;
+  note?: string;
+}
+
 /** The ONLY thing devices exchange. Append-only, never edited. */
-export type DominoEvent = ReportEvent | RestoredEvent | HeartbeatEvent | ResetEvent;
+export type DominoEvent = ReportEvent | RestoredEvent | HeartbeatEvent | ResetEvent | RequestEvent;
 
 export interface NodeState {
   status: Status;

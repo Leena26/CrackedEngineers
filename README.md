@@ -1,0 +1,53 @@
+# Domino
+
+**Field reports in, cascade predictions out, shared device-to-device with no internet.**
+
+When the power goes, everything else falls like dominoes. Domino lets council staff, utility crews and volunteer responders report what is working and what isn't from a tablet. It predicts what fails next and when, and shares that picture between devices with no internet, grid power or mobile signal. A control-room dashboard shows the whole town, its single points of failure and what to fix first.
+
+Built at SpyHack 2026 for NCSC CP6 (resilience across a "system of systems"), Going Dark and Intelligence Evolved. The Manchester town in the demo is fictional and illustrative.
+
+## What's in the repo
+
+| Path | What it is |
+|---|---|
+| `packages/engine` | The shared cascade engine (TypeScript): predictions, sync and confidence decay. Used by every app. |
+| `packages/scenario` | The fictional Manchester dependency map. |
+| `apps/mobile` | Tablet app (Capacitor + React). Runs on Android, or in a browser for development. See `apps/mobile/README.md`. |
+| `apps/dashboard` | Control-room dashboard (React + Vite). |
+| `apps/base-station` | Small laptop server for the hotspot path (`/sync` and a WebSocket on port 8080). |
+| `tools/simulator` | Fake devices and scripted scenarios, for testing and as a backup demo. |
+| `docs/` | `writeup.md` (submission write-up), `pitch.md` (pitch and demo script), `site/` (pitch site). |
+| `plan.md`, `todo.md` | Build plan and the remaining work. |
+
+## Run it
+
+Needs Node.js 18+.
+
+```bash
+npm install          # once, from the repo root
+npm test             # all tests
+```
+
+**Tablet app in a browser.** Open two tabs to act as two devices; they sync with each other.
+
+```bash
+npm run dev:mobile
+```
+
+**Dashboard, with simulated devices.** Run each command in its own terminal:
+
+```bash
+npm run dev:base                                  # base station on :8080
+npm run dev:dashboard                             # dashboard on :5173
+npm run sim -- --devices 3 --script substation    # fake devices report Substation North failing
+```
+
+More simulator scripts: `--script healthy` (reset to all green), `--script restore`, `--replay` (labelled REPLAY), `--backdate 45` (reports 45 minutes old). If the tablet app is already on port 5173, Vite will pick the next free port.
+
+**Android build.** Needs JDK 17 and Android SDK 34:
+
+```bash
+npm run android:apk -w @domino/mobile
+```
+
+**Hotspot demo (no internet).** Turn on a phone hotspot with mobile data off and connect the laptop and tablets to it. Run `npm run dev:base` on the laptop. On each tablet, long-press **DOMINO**, open Settings and enter `http://<laptop-ip>:8080`. The base station prints its LAN address when it starts.
