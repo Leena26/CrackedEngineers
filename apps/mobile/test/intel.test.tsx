@@ -168,3 +168,27 @@ describe("SITREP", () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("FIX FIRST: Substation North"));
   });
 });
+
+describe("backup gauge and Why? chain", () => {
+  it("a service on backup shows a draining gauge; a failed one does not", async () => {
+    const rt = await setup();
+    act(() => { rt.store.append({ kind: "report", nodeId: "substation-north", status: "failed" }); });
+    const g = screen.getByTestId("gauge-telecom-exchange");
+    expect(Number(g.getAttribute("aria-valuenow"))).toBeGreaterThan(90);
+    expect(screen.queryByTestId("gauge-water-pump")).toBeNull();
+    expect(screen.queryByTestId("gauge-substation-north")).toBeNull();
+  });
+
+  it("the form explains a knock-on failure: Substation North → Water Pumping Station → Water Tower", async () => {
+    const rt = await setup();
+    act(() => { rt.store.append({ kind: "report", nodeId: "substation-north", status: "failed" }); });
+    fireEvent.click(screen.getByTestId("tile-water-tower"));
+    expect(screen.getByTestId("ctx-why").textContent).toContain("Substation North → Water Pumping Station → Water Tower");
+  });
+
+  it("no Why? box when nothing upstream is wrong", async () => {
+    await setup();
+    fireEvent.click(screen.getByTestId("tile-water-tower"));
+    expect(screen.queryByTestId("ctx-why")).toBeNull();
+  });
+});

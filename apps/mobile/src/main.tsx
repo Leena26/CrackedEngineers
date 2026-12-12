@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Capacitor } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
 import { manchester } from "@domino/scenario";
 import { App } from "./App";
 import { capacitorKV, type KV } from "./lib/kv";
@@ -62,8 +64,17 @@ export function Root({ kv = capacitorKV }: { kv?: KV }) {
   return <App rt={rt!} scenario={manchester} />;
 }
 
+/**
+ * Laptop testing: in a browser, `?device=2` gives this tab its own storage, so it is a separate device
+ * (own identity and log) while still sharing the browser mesh with the other tabs. Ignored on Android.
+ */
+async function storageForThisTab() {
+  const tab = new URLSearchParams(location.search).get("device");
+  if (tab && !Capacitor.isNativePlatform()) await Preferences.configure({ group: `DominoDevice-${tab}` });
+}
+
 const el = document.getElementById("root");
 if (el) {
   // No StrictMode: it would boot the runtime (radio, timers) twice.
-  createRoot(el).render(<Root />);
+  storageForThisTab().finally(() => createRoot(el).render(<Root />));
 }

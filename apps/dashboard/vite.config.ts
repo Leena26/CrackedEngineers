@@ -14,4 +14,5 @@ export default defineConfig({
       "/live": { target: "ws://localhost:8080", ws: true },
     },
   },
-});
+  test: { environment: "jsdom" },
+} as any);
