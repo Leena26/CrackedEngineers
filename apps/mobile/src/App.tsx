@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activeEvents, computeCascade, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
+import { activeEvents, checkRequests, computeCascade, corroborate, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
 import { Crest, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
+import { CorroBadge, GoThere, TaskStrip, type GoTarget } from "./ui/intel";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
 import { COLUMNS, fmtAbout, fmtAgo, GROUPS, STATUS_WORD } from "./ui/format";
 
@@ -39,6 +40,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     prev: NodeState;
   } | null>(null);
   const [log, setLog] = useState<{ onlyNode?: NodeId } | null>(null);
+  const [goTo, setGoTo] = useState<GoTarget | null>(null);
   /** Reports from other devices since the log was last opened. */
   const [seenAt, setSeenAt] = useState(Date.now());
   /** nodeId -> position in the falling sequence, while a domino ripple is playing. */
@@ -74,7 +76,8 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       const ids = visible.flatMap((e) => (e.kind === "report" || e.kind === "restored" ? [e.nodeId] : []));
       setFlash(new Set(ids));
       setTimeout(() => setFlash(new Set()), 2500);
-      for (const e of visible.slice(-3)) pushToast(`${store.nameOf(e.deviceId)} reported: ${describeEvent(e)}`);
+      for (const e of visible.slice(-3))
+        pushToast(e.kind === "request" ? `${store.nameOf(e.deviceId)} asks: ${describeEvent(e)}` : `${store.nameOf(e.deviceId)} reported: ${describeEvent(e)}`);
       const failed = visible.filter((e) => e.kind === "report" && e.status === "failed");
       if (failed.length) playRipple((failed[failed.length - 1] as { nodeId: NodeId }).nodeId, c.events.map((e) => e.id));
     });
@@ -92,6 +95,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     if (e.kind === "report") return `${name(e.nodeId)} ${STATUS_WORD[e.status]}`;
     if (e.kind === "restored") return `${name(e.nodeId)} fixed`;
     if (e.kind === "reset") return "everything reset";
+    if (e.kind === "request") return `please check ${name(e.nodeId)}`;
     return "";
   }
 
@@ -105,6 +109,16 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const events = store.events;
   const states = useMemo(() => deriveState(scenario, events, now), [scenario, events, now]);
   const preds = useMemo(() => computeCascade(scenario, states, now), [scenario, states, now]);
+  /** Each report weighed as evidence: confirmed / unverified / disputed. */
+  const corro = useMemo(() => corroborate(scenario, events), [scenario, events]);
+  const requests = useMemo(() => checkRequests(events), [events]);
+  const nameOfDevice = (id: string) => (id === store.identity.deviceId ? "You" : store.nameOf(id));
+  /** Failures that rest on a single second-hand report: shown, but marked as unverified. */
+  const unverifiedRoot = (nodeId: NodeId) => {
+    const root = preds[nodeId]?.cause[0];
+    // only the knock-on services: the reported service already carries its own "Unverified" badge
+    return !!root && root !== nodeId && corro[root]?.level === "unverified" && preds[nodeId].failAt !== undefined;
+  };
 
   /** The one thing a lay user should know: what goes down next (critical services first). */
   const alert = useMemo(() => {
@@ -115,15 +129,17 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     const down = scenario.nodes.filter((n) => preds[n.id].status === "failed").length;
     if (next) {
       const root = nodeById.get(preds[next.id].cause[0]);
+      const unverified = !!root && corro[root.id]?.level === "unverified";
       return {
         tone: "warn" as const,
         title: `${next.name} may stop working in ${fmtAbout(preds[next.id].minutesLeft ?? 0)}`,
-        sub: root && root.id !== next.id ? `Because ${root.name} is not working` : undefined,
+        sub: root && root.id !== next.id ? `Because ${root.name} is not working${unverified ? " (unverified: one second-hand report)" : ""}` : undefined,
+        unverifiedRoot: unverified ? root!.id : undefined,
       };
     }
     if (down) return { tone: "bad" as const, title: `${down} service${down === 1 ? " is" : "s are"} not working`, sub: "Nothing else is expected to fail." };
     return { tone: "ok" as const, title: "All services OK", sub: "Tap a service to report what you see." };
-  }, [scenario, preds, nodeById]);
+  }, [scenario, preds, nodeById, corro]);
 
   // ---- actions ----
   function afterReport(nodeId: NodeId, status: "working" | "struggling" | "failed"): string {
@@ -203,7 +219,12 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
         : undefined;
     const entries = buildLog(store.events, store.received).filter((e) => e.nodeId === nodeId);
     if (lastReport && entries[0]?.photo) Object.assign(lastReport, { photo: entries[0].photo });
+    const located = entries.find((e) => e.details?.location);
     return {
+      corro: corro[nodeId],
+      goTarget: located
+        ? { name: node.name, sector: node.sector, at: located.details!.location!, hazards: located.details?.hazards, vehicles: located.details?.access }
+        : undefined,
       reportCount: entries.length,
       number: nextNumber(),
       deviceName: store.identity.deviceName,
@@ -211,6 +232,12 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       keepsRunning,
       lastReport,
     };
+  }
+
+  /** Direction: ask every nearby device (and the control room) to go and check a service. */
+  function askCheck(nodeId: NodeId, note?: string) {
+    store.append({ kind: "request", nodeId, ...(note ? { note } : {}) });
+    pushToast(`Check request sent for ${nodeById.get(nodeId)!.name}. Nearby devices will see it.`);
   }
 
   /**
@@ -325,10 +352,20 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       </header>
 
       <div className={`alert alert-${alert.tone}`} data-testid="alert">
-        <div className="alert-label">{alert.tone === "ok" ? "Situation" : "Warning"}</div>
+        <div className="alert-label">
+          {alert.tone === "ok" ? "Situation" : "Warning"}
+          {"unverifiedRoot" in alert && alert.unverifiedRoot && <span className="alert-unverified">Unverified</span>}
+        </div>
         <div className="alert-title">{alert.title}</div>
         {alert.sub && <div className="alert-sub">{alert.sub}</div>}
+        {"unverifiedRoot" in alert && alert.unverifiedRoot && (
+          <button className="btn alert-btn" onClick={() => askCheck(alert.unverifiedRoot!, "confirm or deny")}>
+            Ask someone to check
+          </button>
+        )}
       </div>
+
+      <TaskStrip requests={requests} nodeById={nodeById} nameOf={(id) => store.nameOf(id)} me={store.identity.deviceId} now={now} onCheck={(id) => setSelected(id)} />
 
       <main className="list" data-testid="list">
         {COLUMNS.map((titles) => (
@@ -340,7 +377,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
                 <section key={g.title} className="group">
                   <h2>{g.title}</h2>
                   {nodes.map((n) => (
-                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
+                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} corro={corro[n.id]} unverified={unverifiedRoot(n.id)} deviceName={nameOfDevice} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
                   ))}
                 </section>
               );
@@ -360,6 +397,9 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
           ctx={formContext(selected)}
           nameOf={(id) => nodeById.get(id)?.name ?? id}
           onShowReports={() => { setLog({ onlyNode: selected }); setSelected(null); setSeenAt(Date.now()); }}
+          onAskCheck={() => { askCheck(selected); setSelected(null); }}
+          onGoThere={(t) => { setGoTo(t); setSelected(null); }}
+          deviceName={nameOfDevice}
           onReport={(s) => file(selected, s)}
           onRestored={() => restore(selected)}
           onClose={() => setSelected(null)}
@@ -403,9 +443,12 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
           nameOf={(id) => store.nameOf(id)}
           now={now}
           onlyNode={log.onlyNode}
+          onGoThere={(t) => setGoTo(t)}
           onClose={() => { setLog(null); setSeenAt(Date.now()); }}
         />
       )}
+
+      {goTo && <GoThere target={goTo} onClose={() => setGoTo(null)} />}
 
       {details && (
         <DetailsSheet node={nodeById.get(details.nodeId)!} number={details.number} status={details.status} onSave={finishDetails} onClose={() => finishDetails()} />

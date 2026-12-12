@@ -255,6 +255,46 @@ input { font: inherit; }
 .tag.known-unsure { border-style: dashed; color: var(--unk); }
 .photo-zoom { max-width: 92vw; max-height: 88vh; border: 4px solid var(--paper-2); box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.4); }
 
+/* ---- corroboration badges ---- */
+.corro { align-self: flex-start; font-family: var(--head); font-weight: 500; font-size: 12.5px; letter-spacing: 0.8px; text-transform: uppercase; padding: 1px 7px; border: 1.5px solid currentColor; border-radius: 2px; margin-top: 2px; }
+.corro-ok { color: var(--ok); background: var(--ok-bg); }
+.corro-warn { color: var(--warn); border-style: dashed; background: rgba(248, 230, 191, 0.6); }
+.corro-bad { color: var(--bad); background: var(--bad-bg); }
+/* a failure that rests on one second-hand report: shown, but hatched */
+.row-item.unverified { background-image: repeating-linear-gradient(-45deg, transparent 0 9px, rgba(168, 100, 15, 0.09) 9px 18px); border-style: dashed; }
+.alert-unverified { margin-left: 10px; color: #fff; background: var(--warn); padding: 1px 7px; letter-spacing: 2px; }
+.alert-btn { margin-top: 6px; background: var(--ink); color: var(--paper); font-family: var(--head); font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; font-size: 14px; padding: 7px 14px; }
+
+/* ---- check requests (tasking) ---- */
+.tasks { margin: 8px 24px 0; display: flex; flex-direction: column; gap: 6px; }
+.task { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border: 2px solid var(--ink); background: var(--card); box-shadow: 3px 3px 0 var(--ink); }
+.task.open { border-color: var(--signal); box-shadow: 3px 3px 0 var(--signal); animation: taskpulse 2s ease-in-out infinite; }
+@keyframes taskpulse { 50% { background: #fbeee9; } }
+.task.done { opacity: 0.8; }
+.task-tag { font-family: var(--head); font-weight: 700; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #fff; background: var(--signal); padding: 2px 8px; white-space: nowrap; }
+.task.done .task-tag { background: var(--ok); }
+.task-text { flex: 1; font-family: var(--type); font-size: 15px; min-width: 0; }
+.task-btn { background: var(--signal); color: #fff; font-family: var(--head); font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; font-size: 15px; padding: 8px 14px; white-space: nowrap; }
+.ask-btn { border: 2px solid var(--ink); font-family: var(--head); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; padding: 8px 12px; background: var(--card); white-space: nowrap; }
+
+/* ---- Go there (offline navigation) ---- */
+.go-link { display: block; margin-top: 6px; font-size: 15px; font-weight: 700; color: var(--signal); }
+.go-btn { align-self: flex-start; margin-top: 4px; border: 2px solid var(--ink); font-family: var(--head); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 13px; padding: 5px 10px; background: var(--paper); }
+.go-screen { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 10px; background-color: var(--paper); background-image: var(--grain); animation: up 0.18s ease-out; }
+.go-screen .form-strip { width: 100%; margin: 0; align-items: center; }
+.go-close { color: var(--paper); font-size: 20px; padding: 0 6px; }
+.go-head { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.go-dial { position: relative; width: min(54vmin, 320px); height: min(54vmin, 320px); border-radius: 50%; border: 4px solid var(--ink); background: var(--card); box-shadow: 6px 6px 0 var(--ink); display: grid; place-items: center; margin-top: 8px; }
+.go-dial::before { content: "N"; position: absolute; top: 6px; font-family: var(--head); font-weight: 700; color: var(--ink-soft); }
+.go-arrow { width: 78%; height: 78%; fill: var(--signal); stroke: var(--ink); stroke-width: 2.5; transition: transform 0.25s ease-out; }
+.go-north { position: absolute; bottom: 10px; font-family: var(--type); font-size: 13px; color: var(--ink-soft); }
+.go-dist { font-family: var(--head); font-weight: 700; font-size: 56px; line-height: 1; margin-top: 10px; }
+.go-dir { font-family: var(--head); font-weight: 500; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; }
+.go-note { font-family: var(--type); font-size: 14px; color: var(--ink-soft); max-width: 520px; text-align: center; padding: 0 16px; }
+.go-wait, .go-arrived { font-family: var(--head); font-weight: 700; font-size: 26px; letter-spacing: 1px; text-transform: uppercase; margin-top: 60px; text-align: center; padding: 0 20px; }
+.go-arrived { color: var(--ok); font-size: 44px; }
+.go-warn { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 16px 16px; }
+
 @media (prefers-reduced-motion: reduce) { .row-item.topple, .row-item.topple .row-status { animation: none; } }
 @media (max-width: 1000px) { .list { grid-template-columns: repeat(2, 1fr); } }
 /* ---- Phone, portrait: one column, everything reachable with one thumb ---- */
@@ -347,4 +387,13 @@ input { font: inherit; }
   .setup-title { font-size: 44px; letter-spacing: 6px; }
   .setup-lead { font-size: 16px; }
   .setup input { font-size: 17px; }
+
+  /* phone: tasks and form extras */
+  .tasks { margin: 8px 12px 0; }
+  .task { flex-wrap: wrap; gap: 6px 10px; padding: 7px 10px; }
+  .task-text { font-size: 13px; flex-basis: 100%; order: 2; }
+  .task-btn { order: 3; width: 100%; }
+  .sheet-head { flex-wrap: wrap; }
+  .ask-btn { order: 5; width: 100%; font-size: 13px; padding: 7px; }
+  .go-dist { font-size: 44px; }
 }

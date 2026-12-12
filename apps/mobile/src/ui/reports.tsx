@@ -14,6 +14,7 @@ import {
 import { fmtFix, getLocation, takePhoto, type Fix } from "../lib/capture";
 import { backupQuestion, fmtAgo, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
+import type { GoTarget } from "./intel";
 
 // ---------- plain-word labels (METHANE checklist, lay version) ----------
 
@@ -274,6 +275,7 @@ export function ReportsLog(props: {
   now: number;
   onlyNode?: NodeId;
   onClose: () => void;
+  onGoThere?: (t: GoTarget) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [onlyNode, setOnlyNode] = useState<NodeId | undefined>(props.onlyNode);
@@ -356,6 +358,14 @@ export function ReportsLog(props: {
                   {d.access && <span className="tag">Vehicles can reach: {YNU[d.access]}</span>}
                   {d.location && <span className="tag">📍 {fmtFix(d.location)}</span>}
                 </div>
+                {d.location && props.onGoThere && (
+                  <button
+                    className="btn go-btn"
+                    onClick={() => props.onGoThere!({ name: node?.name ?? e.nodeId, sector: node?.sector, at: d.location!, hazards: d.hazards, vehicles: d.access })}
+                  >
+                    📍 Go there
+                  </button>
+                )}
               </div>
             </article>
           );

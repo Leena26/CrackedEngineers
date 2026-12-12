@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { whatIf, type NodeId } from "@domino/engine";
 import { useDominoState, useInternetCheck } from "./data/useDominoState";
 import { Graph } from "./components/Graph";
-import { DevicesPanel, LensPanel, StagesPanel, Timeline, WhatIfPanel } from "./components/Panels";
+import { ChecksPanel, DevicesPanel, LensPanel, StagesPanel, Timeline, WhatIfPanel } from "./components/Panels";
 
 export type Lens = "overview" | "cascade" | "risk" | "restore";
 const LENSES: { id: Lens; label: string }[] = [
@@ -87,7 +87,10 @@ export default function App() {
             <WhatIfPanel view={view} real={live.predictions} broken={broken}
               onUnbreak={(id) => setBroken((b) => b.filter((x) => x !== id))} onExit={exitWhatIf} />
           ) : (
-            <LensPanel view={view} lens={lens} selected={selected} onSelect={(id) => setSelected(id)} />
+            <>
+              <ChecksPanel view={view} />
+              <LensPanel view={view} lens={lens} selected={selected} onSelect={(id) => setSelected(id)} />
+            </>
           )}
         </aside>
       </main>
