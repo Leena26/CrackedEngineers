@@ -154,9 +154,10 @@ export function GoThere(props: { target: GoTarget; onClose: () => void; fix?: { 
       <>
         <div className="go-dial">
           <svg className="go-arrow" viewBox="0 0 100 100" style={{ transform: `rotate(${rotate}deg)` }} data-testid="go-arrow" aria-hidden>
-            <path d="M50 6 L78 74 L50 60 L22 74 Z" />
+            <path d="M50 4 L76 38 L58 38 L58 94 L42 94 L42 38 L24 38 Z" />
           </svg>
-          {heading == null && <span className="go-north">N ↑</span>}
+          {/* only without a compass is "up" fixed to north */}
+          {heading == null && <span className="go-north">Top of screen = north</span>}
         </div>
         <div className="go-dist" data-testid="go-dist">{fmtDistance(dist)}</div>
         <div className="go-dir">Head {compassPoint(bearing)}</div>
