@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  computeCascade,
-  deriveState,
-  restorationPlan,
-  singlePointsOfFailure,
-  whatIf,
-  type DominoEvent,
-  type NodeId,
-  type Scenario,
-} from "@domino/engine";
+import { computeCascade, deriveState, type DominoEvent, type NodeId, type Scenario } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
-import { MapView, ReportSheet, Tile, useLongPress } from "./ui/components";
-import { fmtAbout, fmtAgo, fmtCountdown } from "./ui/format";
+import { ReportSheet, ServiceRow, useLongPress } from "./ui/components";
+import { fmtAbout, GROUPS, STATUS_WORD } from "./ui/format";
 
 interface Banner {
   id: number;
@@ -23,31 +14,26 @@ interface Toast {
   text: string;
 }
 
-const STAGES = ["Collect", "Process", "Analyse", "Disseminate"] as const;
-type Stage = (typeof STAGES)[number];
-
+/**
+ * Field app for a lay user: see the state of local services, report what you see.
+ * Analysis (weak spots, repair ranking, what-if, metrics) lives on the web dashboard.
+ */
 export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const [, force] = useState(0);
   const rerender = useCallback(() => force((x) => x + 1), []);
   const [now, setNow] = useState(Date.now());
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
-  const [view, setView] = useState<"tiles" | "map">("tiles");
   const [selected, setSelected] = useState<NodeId | null>(null);
-  const [whatIfMode, setWhatIfMode] = useState(false);
-  const [broken, setBroken] = useState<NodeId[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
-  const [stageAt, setStageAt] = useState<Partial<Record<Stage, number>>>({});
+  const [menu, setMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [showReset, setShowReset] = useState(false);
   const seqRef = useRef(0);
 
   const store = rt.store;
   const nodeById = useMemo(() => new Map(scenario.nodes.map((n) => [n.id, n])), [scenario]);
-  const light = (...s: Stage[]) => setStageAt((prev) => ({ ...prev, ...Object.fromEntries(s.map((x) => [x, Date.now()])) }));
 
-  // clock + connectivity
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     const on = () => setOnline(true), off = () => setOnline(false);
@@ -60,22 +46,16 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     };
   }, []);
 
-  // react to store / sync changes
   useEffect(() => {
     const u1 = store.subscribe((c) => {
       setNow(Date.now());
-      if (c.kind === "remote") {
-        light("Collect", "Process", "Analyse");
-        const visible = c.events.filter((e) => e.kind !== "heartbeat");
-        if (visible.length) {
-          const ids = visible.flatMap((e) => (e.kind === "report" || e.kind === "restored" ? [e.nodeId] : []));
-          setFlash(new Set(ids));
-          setTimeout(() => setFlash(new Set()), 2500);
-          for (const e of visible.slice(-3)) pushToast(`Received from ${store.nameOf(e.deviceId)}: ${describeEvent(e)}`);
-        }
-      } else if (c.events.some((e) => e.kind !== "heartbeat")) {
-        light("Collect", "Analyse", "Disseminate");
-      }
+      if (c.kind !== "remote") return;
+      const visible = c.events.filter((e) => e.kind !== "heartbeat");
+      if (!visible.length) return;
+      const ids = visible.flatMap((e) => (e.kind === "report" || e.kind === "restored" ? [e.nodeId] : []));
+      setFlash(new Set(ids));
+      setTimeout(() => setFlash(new Set()), 2500);
+      for (const e of visible.slice(-3)) pushToast(`${store.nameOf(e.deviceId)} reported: ${describeEvent(e)}`);
     });
     const u2 = rt.hub.subscribe(rerender);
     const u3 = rt.lan.subscribe(rerender);
@@ -87,9 +67,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   }, [rt]);
 
   function describeEvent(e: DominoEvent): string {
-    if (e.kind === "report") return `${nodeById.get(e.nodeId)?.name ?? e.nodeId}: ${e.status === "struggling" ? "Struggling" : e.status === "failed" ? "Failed" : "Working"}`;
-    if (e.kind === "restored") return `${nodeById.get(e.nodeId)?.name ?? e.nodeId}: Restored`;
-    if (e.kind === "reset") return "Demo reset";
+    const name = (id: string) => nodeById.get(id)?.name ?? id;
+    if (e.kind === "report") return `${name(e.nodeId)} ${STATUS_WORD[e.status]}`;
+    if (e.kind === "restored") return `${name(e.nodeId)} fixed`;
+    if (e.kind === "reset") return "everything reset";
     return "";
   }
 
@@ -99,57 +80,61 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
   }
 
-  // ---- the model ----
+  // ---- model ----
   const events = store.events;
   const states = useMemo(() => deriveState(scenario, events, now), [scenario, events, now]);
-  const realPreds = useMemo(() => computeCascade(scenario, states, now), [scenario, states, now]);
-  const preds = useMemo(
-    () => (whatIfMode && broken.length ? whatIf(scenario, states, broken, now) : realPreds),
-    [whatIfMode, broken, scenario, states, now, realPreds],
-  );
-  const spof = useMemo(() => singlePointsOfFailure(scenario), [scenario]);
-  const plan = useMemo(() => restorationPlan(scenario, states, now), [scenario, states, now]);
+  const preds = useMemo(() => computeCascade(scenario, states, now), [scenario, states, now]);
 
-  const upcoming = scenario.nodes
-    .map((n) => ({ n, p: preds[n.id] }))
-    .filter(({ p }) => p.failAt !== undefined && p.status !== "failed")
-    .sort((a, b) => a.p.failAt! - b.p.failAt!);
-  const failedCount = scenario.nodes.filter((n) => preds[n.id].status === "failed").length;
+  /** The one thing a lay user should know: what goes down next (critical services first). */
+  const alert = useMemo(() => {
+    const upcoming = scenario.nodes
+      .filter((n) => preds[n.id].failAt !== undefined && preds[n.id].status !== "failed")
+      .sort((a, b) => preds[a.id].failAt! - preds[b.id].failAt!);
+    const next = upcoming.find((n) => n.critical) ?? upcoming[0];
+    const down = scenario.nodes.filter((n) => preds[n.id].status === "failed").length;
+    if (next) {
+      const root = nodeById.get(preds[next.id].cause[0]);
+      return {
+        tone: "warn" as const,
+        title: `${next.name} may stop working in ${fmtAbout(preds[next.id].minutesLeft ?? 0)}`,
+        sub: root && root.id !== next.id ? `Because ${root.name} is not working` : undefined,
+      };
+    }
+    if (down) return { tone: "bad" as const, title: `${down} service${down === 1 ? " is" : "s are"} not working`, sub: "Nothing else is expected to fail." };
+    return { tone: "ok" as const, title: "All services OK", sub: "Tap a service to report what you see." };
+  }, [scenario, preds, nodeById]);
 
   // ---- actions ----
-  function payoff(nodeId: NodeId, status: string): string {
+  function afterReport(nodeId: NodeId, status: "working" | "struggling" | "failed"): string {
     const name = nodeById.get(nodeId)!.name;
-    if (status !== "failed") return `Saved. ${name} marked ${status}.`;
-    const st = deriveState(scenario, store.events, Date.now());
-    const pr = computeCascade(scenario, st, Date.now());
-    // Lead with the first critical service at risk (hospital, care home...), else any.
+    if (status !== "failed") return `Thanks. ${name} marked ${STATUS_WORD[status]}.`;
+    const t = Date.now();
+    const pr = computeCascade(scenario, deriveState(scenario, store.events, t), t);
     const atRisk = scenario.nodes
       .filter((n) => n.id !== nodeId && pr[n.id].cause.includes(nodeId) && pr[n.id].status !== "failed" && pr[n.id].failAt !== undefined)
       .sort((a, b) => pr[a.id].failAt! - pr[b.id].failAt!);
     const next = atRisk.find((n) => n.critical) ?? atRisk[0];
-    const fix = restorationPlan(scenario, st, Date.now())[0];
-    let text = `${name} failed.`;
-    if (next) text += ` ${next.name} goes down in ${fmtAbout(pr[next.id].minutesLeft ?? 0)}.`;
-    if (fix && fix.servicesSaved > 0) text += ` Fix this first: ${nodeById.get(fix.nodeId)!.name}.`;
-    return text;
+    return next
+      ? `Thanks. Because ${name} is not working, ${next.name} may stop in ${fmtAbout(pr[next.id].minutesLeft ?? 0)}.`
+      : `Thanks. ${name} marked not working.`;
   }
 
   function file(nodeId: NodeId, status: "working" | "struggling" | "failed", backupRunning?: boolean, note?: string) {
     const prev = states[nodeId];
-    const ev = store.append({ kind: "report", nodeId, status, ...(backupRunning !== undefined ? { backupRunning } : {}), ...(note ? { note } : {}) });
+    store.append({ kind: "report", nodeId, status, ...(backupRunning !== undefined ? { backupRunning } : {}), ...(note ? { note } : {}) });
     setSelected(null);
-    showBanner(`${payoff(nodeId, status)} Saved. Will send to other devices when nearby.`, () => undoTo(nodeId, prev, ev.id));
+    showBanner(afterReport(nodeId, status), () => undoTo(nodeId, prev));
   }
 
   function restore(nodeId: NodeId) {
     const prev = states[nodeId];
-    const ev = store.append({ kind: "restored", nodeId });
+    store.append({ kind: "restored", nodeId });
     setSelected(null);
-    showBanner(`${nodeById.get(nodeId)!.name} restored. Saved. Will send to other devices when nearby.`, () => undoTo(nodeId, prev, ev.id));
+    showBanner(`Thanks. ${nodeById.get(nodeId)!.name} marked fixed.`, () => undoTo(nodeId, prev));
   }
 
   /** Undo never edits the log: it appends the previous status again. */
-  function undoTo(nodeId: NodeId, prev: (typeof states)[string], _undoneId: string) {
+  function undoTo(nodeId: NodeId, prev: (typeof states)[string]) {
     if (prev.reportedAt === undefined || prev.restored) store.append({ kind: "restored", nodeId });
     else
       store.append({
@@ -168,134 +153,72 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 10_000);
   }
 
-  function tapNode(id: NodeId) {
-    if (whatIfMode) setBroken((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
-    else setSelected(id);
-  }
-
   function demoReset() {
     store.append({ kind: "reset", scenarioId: scenario.id });
-    setShowReset(false);
-    setWhatIfMode(false);
-    setBroken([]);
-    pushToast("Demo reset: every service green. Sent to all devices.");
+    setMenu(false);
+    pushToast("Reset: every service OK, on all devices");
   }
 
-  const titlePress = useLongPress(() => setShowReset(true));
+  const titlePress = useLongPress(() => setMenu(true));
 
-  // ---- status bar values ----
-  const peers = [...rt.hub.peers.values()];
-  const lastSync = Math.max(rt.hub.lastSyncAt ?? 0, rt.lan.lastOkAt ?? 0);
+  // ---- one-sentence connection status ----
+  const peers = rt.hub.peers.size;
+  const baseOk = !!rt.lan.url && !!rt.lan.lastOkAt && now - rt.lan.lastOkAt < 15_000;
   const nearbyErr = rt.settings?.nearbyEnabled ? (rt.nearby as { lastError?: string }).lastError : undefined;
-  const radioProblem = nearbyErr
+  const conn = online ? "Online" : "No internet";
+  const sharing = nearbyErr
     ? /bluetooth is off/i.test(nearbyErr)
-      ? "Turn on Bluetooth"
-      : /permission/i.test(nearbyErr)
-        ? "Allow nearby access"
-        : "Radio problem"
-    : undefined;
-  const baseOk =rt.lan.url && rt.lan.lastOkAt && now - rt.lan.lastOkAt < 15_000;
+      ? "Turn on Bluetooth to share"
+      : "Allow nearby access to share"
+    : peers
+      ? `Sharing with ${peers} nearby device${peers === 1 ? "" : "s"}`
+      : "Looking for nearby devices…";
+  const connTone = nearbyErr ? "warn" : peers || baseOk ? "ok" : "idle";
 
   return (
-    <div className={`app ${whatIfMode ? "whatif" : ""}`}>
+    <div className="app">
       <header className="bar">
         <div className="brand" {...titlePress} data-testid="title">
-          <span className="brand-name">DOMINO</span>
-          <span className="brand-sub">Civil Defence · Field Unit · {store.identity.deviceName}</span>
+          <span className="brand-name">Domino</span>
+          <span className="brand-sub">{store.identity.deviceName}</span>
         </div>
-        <div className="status">
-          <span className={`pill ${online ? "pill-on" : "pill-off"}`} data-testid="net">{online ? "Online" : "Offline"}</span>
-          <span className={`pill ${peers.length ? "pill-on" : ""}`} data-testid="peers">{peers.length} nearby</span>
-          {radioProblem && <span className="pill pill-warn" data-testid="radio">{radioProblem}</span>}
-          {rt.lan.url && <span className={`pill ${baseOk ? "pill-on" : "pill-warn"}`}>Base {baseOk ? "linked" : "not reached"}</span>}
-          <span className="pill" data-testid="synced">Synced {lastSync ? fmtAgo(now - lastSync) : "never"}</span>
-        </div>
-        <div className="actions">
-          <button className={`btn ${whatIfMode ? "btn-on" : ""}`} onClick={() => { setWhatIfMode(!whatIfMode); setBroken([]); }}>
-            {whatIfMode ? "Exit what-if" : "What if…"}
-          </button>
-          <button className="btn" onClick={() => setView(view === "tiles" ? "map" : "tiles")}>{view === "tiles" ? "Map" : "List"}</button>
-          <button className="btn" onClick={() => setShowSettings(true)} aria-label="Settings">⚙</button>
+        <div className={`conn conn-${connTone}`} data-testid="conn">
+          <span className="conn-dot" />
+          <span>
+            <b data-testid="net">{conn}</b> · <span data-testid="peers">{sharing}</span>
+            {baseOk && " · Control room connected"}
+          </span>
         </div>
       </header>
 
-      {whatIfMode && (
-        <div className="whatif-bar">WHAT-IF MODE · Tap services to imagine them failing · Nothing is reported or sent{broken.length ? ` · ${broken.length} broken` : ""}</div>
-      )}
+      <div className={`alert alert-${alert.tone}`} data-testid="alert">
+        <div className="alert-title">{alert.title}</div>
+        {alert.sub && <div className="alert-sub">{alert.sub}</div>}
+      </div>
 
-      <main className="main">
-        <section className="board">
-          {view === "tiles" ? (
-            <div className="tiles">
-              {scenario.nodes.map((n) => (
-                <Tile
-                  key={n.id}
-                  node={n}
-                  state={states[n.id]}
-                  pred={preds[n.id]}
-                  now={now}
-                  reporterName={states[n.id].byDevice ? store.nameOf(states[n.id].byDevice!) : undefined}
-                  flash={flash.has(n.id)}
-                  whatIf={whatIfMode}
-                  onTap={() => tapNode(n.id)}
-                />
+      <main className="list" data-testid="list">
+        {GROUPS.map((g) => {
+          const nodes = scenario.nodes.filter((n) => g.sectors.includes(n.sector));
+          if (!nodes.length) return null;
+          return (
+            <section key={g.title} className="group">
+              <h2>{g.title}</h2>
+              {nodes.map((n) => (
+                <ServiceRow key={n.id} node={n} state={states[n.id]} pred={preds[n.id]} now={now} flash={flash.has(n.id)} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
               ))}
-            </div>
-          ) : (
-            <MapView scenario={scenario} states={states} preds={preds} flash={flash} onTap={tapNode} />
-          )}
-        </section>
-
-        <aside className="side">
-          <div className="panel">
-            <h2>Four-Minute Warning</h2>
-            <div className="panel-sub">What happens next{failedCount ? ` · ${failedCount} down now` : ""}</div>
-            {upcoming.length === 0 ? (
-              <div className="empty">{failedCount ? "No further failures predicted." : "All quiet. Every service is working."}</div>
-            ) : (
-              <ol className="countdowns" data-testid="countdowns">
-                {upcoming.slice(0, 6).map(({ n, p }) => (
-                  <li key={n.id} className={p.inferred ? "inferred" : ""}>
-                    <span className="cd-time">{fmtCountdown(p.failAt! - now)}</span>
-                    <span className="cd-name">{n.name}</span>
-                    <span className="cd-why">because {nodeById.get(p.cause[0])?.name ?? "?"} {p.cause.length > 2 ? "(knock-on)" : "failed"}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-
-          {plan[0] && plan[0].servicesSaved > 0 && !whatIfMode && (
-            <div className="panel fix">
-              <h2>Fix this first</h2>
-              <div className="fix-name">{nodeById.get(plan[0].nodeId)?.name}</div>
-              <div className="panel-sub">Repairing it saves {plan[0].servicesSaved} other service{plan[0].servicesSaved === 1 ? "" : "s"}</div>
-            </div>
-          )}
-
-          <div className="panel">
-            <h2>Weak spots</h2>
-            {spof.slice(0, 2).map((s) => (
-              <div key={s.nodeId} className="weak">
-                <b>{s.dependentCriticalCount}</b> critical services all rely on <b>{nodeById.get(s.nodeId)?.name}</b>
-              </div>
-            ))}
-          </div>
-
-          <div className="stages">
-            {STAGES.map((s) => (
-              <span key={s} className={`stage ${stageAt[s] && now - stageAt[s]! < 3000 ? "lit" : ""}`}>{s}</span>
-            ))}
-          </div>
-          <div className="illustrative">Fictional, illustrative scenario. Not real infrastructure data.</div>
-        </aside>
+            </section>
+          );
+        })}
       </main>
+
+      <footer className="foot">Example town. The services and times shown are made up for this demo.</footer>
 
       {selected && (
         <ReportSheet
           node={nodeById.get(selected)!}
           state={states[selected]}
-          pred={realPreds[selected]}
+          pred={preds[selected]}
+          now={now}
           onReport={(s, b, note) => file(selected, s, b, note)}
           onRestored={() => restore(selected)}
           onClose={() => setSelected(null)}
@@ -305,6 +228,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       {banner && (
         <div className="banner" data-testid="banner">
           <span>{banner.text}</span>
+          <span className="banner-note">Saved. It will be shared with other devices when they are nearby.</span>
           {banner.undo && <button className="btn" onClick={banner.undo}>Undo</button>}
         </div>
       )}
@@ -315,15 +239,13 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
         ))}
       </div>
 
-      {showReset && (
-        <div className="sheet-backdrop" onClick={() => setShowReset(false)}>
+      {menu && (
+        <div className="sheet-backdrop center" onClick={() => setMenu(false)}>
           <div className="sheet small" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-title">Demo mode</div>
-            <p>Load the Manchester scenario with every service green, on this and every connected device.</p>
-            <div className="row">
-              <button className="big green" onClick={demoReset}>Reset demo</button>
-              <button className="big ghost" onClick={() => setShowReset(false)}>Cancel</button>
-            </div>
+            <div className="sheet-title">Demo controls</div>
+            <button className="big ok" onClick={demoReset}>Reset demo (all devices)</button>
+            <button className="big plain" onClick={() => { setMenu(false); setShowSettings(true); }}>Settings</button>
+            <button className="btn-text" onClick={() => setMenu(false)}>Cancel</button>
           </div>
         </div>
       )}
@@ -341,36 +263,34 @@ function SettingsSheet({ rt, onClose }: { rt: Runtime; onClose: () => void }) {
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
-          <div className="sheet-title">Settings</div>
-          <button className="btn-ghost" onClick={onClose}>Close</button>
+          <div className="sheet-titles"><div className="sheet-title">Settings</div></div>
+          <button className="btn-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <label className="field">
-          <span>Base station address (laptop on the same hotspot)</span>
+          <span>Control room address (laptop on the same Wi-Fi)</span>
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://192.168.43.10:8787" inputMode="url" />
         </label>
         <div className="extra-row">
-          <span>Device-to-device (Bluetooth / Wi-Fi Direct)</span>
+          <span>Share with nearby devices (Bluetooth / Wi-Fi Direct)</span>
           <button className={`chip ${nearby ? "on" : ""}`} onClick={() => setNearby(true)}>On</button>
           <button className={`chip ${!nearby ? "on" : ""}`} onClick={() => setNearby(false)}>Off</button>
         </div>
-        <div className="row">
-          <button
-            className="big green"
-            onClick={async () => {
-              await rt.updateSettings({ baseStationUrl: url.trim(), nearbyEnabled: nearby });
-              onClose();
-            }}
-          >
-            Save
-          </button>
-        </div>
+        <button
+          className="big ok"
+          onClick={async () => {
+            await rt.updateSettings({ baseStationUrl: url.trim(), nearbyEnabled: nearby });
+            onClose();
+          }}
+        >
+          Save
+        </button>
         <div className="diag">
           <div>Device: {rt.store.identity.deviceName} ({rt.store.identity.deviceId})</div>
-          <div>Events stored: {rt.store.events.length}</div>
-          <div>Nearby peers: {[...rt.hub.peers.values()].map((p) => p.name).join(", ") || "none"}</div>
-          {n.lastError && <div>Nearby: {n.lastError}</div>}
-          {rt.lan.lastError && <div>Base station: {rt.lan.lastError}</div>}
-          {n.log?.slice(-6).map((l, i) => <div key={i} className="log">{l}</div>)}
+          <div>Reports stored: {rt.store.events.length}</div>
+          <div>Nearby: {[...rt.hub.peers.values()].map((p) => p.name).join(", ") || "none"}</div>
+          {n.lastError && <div>Radio: {n.lastError}</div>}
+          {rt.lan.lastError && <div>Control room: {rt.lan.lastError}</div>}
+          {n.log?.slice(-5).map((l, i) => <div key={i}>{l}</div>)}
         </div>
       </div>
     </div>

@@ -14,7 +14,7 @@ export function Setup({ onDone }: { onDone: (name: string) => void }) {
   return (
     <div className="setup">
       <div className="setup-card">
-        <div className="brand-name big">DOMINO</div>
+        <div className="setup-title">Domino</div>
         <p className="setup-lead">Name this device so others know who sent a report. No account, no password.</p>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tablet 1 · Substation team" data-testid="device-name" />
         <div className="extra-row wrap">
@@ -22,7 +22,7 @@ export function Setup({ onDone }: { onDone: (name: string) => void }) {
             <button key={s} className="chip" onClick={() => setName(s)}>{s}</button>
           ))}
         </div>
-        <button className="big green" disabled={!name.trim()} onClick={() => onDone(name.trim())}>Start</button>
+        <button className="big ok" disabled={!name.trim()} onClick={() => onDone(name.trim())}>Start</button>
       </div>
     </div>
   );
@@ -43,7 +43,7 @@ export function Root({ kv = capacitorKV }: { kv?: KV }) {
     loadIdentity(kv).then((id) => (id ? boot(id) : setPhase("setup")));
   }, []);
 
-  if (phase === "loading") return <div className="setup"><div className="brand-name big">DOMINO</div></div>;
+  if (phase === "loading") return <div className="setup"><div className="setup-title">Domino</div></div>;
   if (phase === "setup")
     return (
       <Setup
