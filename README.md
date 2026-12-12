@@ -4,7 +4,7 @@
 
 When the power goes, everything else falls like dominoes. Domino lets council staff, utility crews and volunteer responders report what is working and what isn't from a tablet. It predicts what fails next and when, and shares that picture between devices with no internet, grid power or mobile signal. A control-room dashboard shows the whole town, its single points of failure and what to fix first.
 
-Built at SpyHack 2026 by team CrackedEngineers for NCSC CP6 (resilience across a "system of systems"), Going Dark, Intelligence Evolved, No Time to Lie and Most On-Theme. The Manchester town in the demo is fictional and illustrative.
+Built at SpyHack 2026 by team CrackedEngineers for NCSC CP6 (resilience across a "system of systems"), Going Dark, Intelligence Evolved and Most On-Theme. The Manchester town in the demo is fictional and illustrative.
 
 ## Features
 
@@ -12,7 +12,7 @@ Built at SpyHack 2026 by team CrackedEngineers for NCSC CP6 (resilience across a
 - **Works with no internet.** Tablets share reports device to device (Nearby Connections) or over a phone hotspot through the base station. Reports are saved on every change.
 - **Form CD-1 field reports.** Photo, GPS location and METHANE-style details. "Go there" shows the distance and direction to a reported place.
 - **Say what you see.** Speak (or type) one sentence and the app drafts the report offline, with no model and no network. The user always confirms the draft.
-- **Is it real? (No Time to Lie).** Reports are graded by source (a photo counts as first-hand) and corroborated across devices. A device repeating itself still counts as one voice. Stale or unverified reports prompt a check automatically.
+- **Source grading.** Reports are graded by source (a photo counts as first-hand) and corroborated across devices. A device repeating itself still counts as one voice. Stale or unverified reports prompt a check automatically.
 - **Intelligence that ages.** Reports fade after 10 minutes and bottom out after an hour. Five live intelligence stages run from direction to dissemination.
 - **Self-correcting predictions.** Learns how long each service's backup really lasts from what happened in the field, using only the shared log.
 - **Delivery receipts.** Shows which devices already hold a given report, worked out from data the devices already share.

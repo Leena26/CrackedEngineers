@@ -347,9 +347,6 @@
   .mini.ok, .st-ok { color: var(--ok); } .mini.ok { background: var(--ok-bg); }
   .mini.warn, .st-warn { color: var(--warn); } .mini.warn { background: var(--warn-bg); }
   .mini.bad, .st-bad { color: var(--fail); } .mini.bad { background: var(--bad-bg); }
-  .rumour { margin-top: 18px; border: 2px solid var(--ink); background: var(--paper-2); padding: 14px 16px; box-shadow: 3px 3px 0 var(--ink); }
-  .rumour ol { margin: 8px 0 0; padding-left: 22px; font-family: var(--type); font-size: 15px; color: var(--ink); display: grid; gap: 4px; }
-  .rumour b { font-family: var(--head); text-transform: uppercase; letter-spacing: 1px; }
   /* what we built */
   .built { margin-top: 48px; }
   .built-title { font-size: 26px; margin-bottom: 16px; }
@@ -435,7 +432,6 @@
           <span class="tag"><b>NCSC CP6</b> · system of systems</span>
           <span class="tag"><b>Going Dark</b> · no internet</span>
           <span class="tag"><b>Intelligence Evolved</b> · full cycle</span>
-          <span class="tag"><b>No Time to Lie</b> · is it real?</span>
           <span class="tag"><b>Most On-Theme</b> · Cold War civil defence</span>
         </div>
         <div class="hero-stats">
@@ -549,14 +545,13 @@
 <section id="tracks">
   <div class="wrap">
     <p class="eyebrow">The tracks</p>
-    <h2 class="type" data-type="One build. Five tracks. Here is how it answers each."></h2>
-    <p class="sub reveal">Domino is entered for the main challenge and four side tracks. Each brief is below, with what we built to answer it and where to see it on this page.</p>
+    <h2 class="type" data-type="One build. Four tracks. Here is how it answers each."></h2>
+    <p class="sub reveal">Domino is entered for the main challenge and three side tracks. Each brief is below, with what we built to answer it and where to see it on this page.</p>
     <nav class="track-index reveal">
       <a href="#t-cp6" style="--c:var(--fail)"><b>01</b>NCSC CP6</a>
       <a href="#t-dark" style="--c:var(--ok)"><b>02</b>Going Dark</a>
       <a href="#t-intel" style="--c:var(--warn)"><b>03</b>Intelligence Evolved</a>
-      <a href="#t-lie" style="--c:#2f5d8a"><b>04</b>No Time to Lie</a>
-      <a href="#t-theme" style="--c:#6b3f7a"><b>05</b>Most On-Theme</a>
+      <a href="#t-theme" style="--c:#6b3f7a"><b>04</b>Most On-Theme</a>
     </nav>
 
     <article class="dossier reveal" id="t-cp6" style="--c:var(--fail)">
@@ -625,37 +620,8 @@
       </div>
     </article>
 
-    <article class="dossier reveal" id="t-lie" style="--c:#2f5d8a">
-      <header class="d-head"><span class="d-no">Track 04 · Side challenge</span><span class="d-file">File: No Time to Lie</span></header>
-      <div class="d-body">
-        <div class="d-brief">
-          <span class="d-label">The brief</span>
-          <h3>Is it real? In a crisis, rumours cascade like failures.</h3>
-          <p>Domino treats every report as evidence from a source, not as the truth.</p>
-          <div class="rumour">
-            <span class="d-label">The rumour, defeated on screen</span>
-            <ol>
-              <li>Someone files a second-hand “hospital has failed”.</li>
-              <li>It shows as <b class="st-warn">Unverified</b> and a check is requested.</li>
-              <li>A responder on site reports <b class="st-ok">OK</b> with a photo.</li>
-              <li>The hospital shows <b class="st-bad">Disputed</b> until the picture is clear.</li>
-            </ol>
-          </div>
-        </div>
-        <div class="d-answer">
-          <span class="d-label">How Domino answers</span>
-          <ul class="checks-list">
-            <li><b>Source grading on every report.</b> “How do you know?”: I can see it myself, someone told me, or not sure. Shown as Seen first-hand, Second-hand or Unconfirmed. A photo counts as first-hand.</li>
-            <li><b>Corroboration per service.</b> <span class="mini ok">Confirmed by 2 devices</span> <span class="mini warn">Unverified · second-hand only</span> <span class="mini bad">Disputed: Phone 1 says OK</span>. A device repeating itself is still one voice.</li>
-            <li><b>A lone second-hand report never looks like fact.</b> The warning is tagged UNVERIFIED, the knock-on services are hatched with “if the unverified report is true”, and one tap on <i>Ask someone to check</i> sends a check request to nearby devices.</li>
-            <li><b>Confidence decay.</b> Old reports fade, so yesterday's rumour doesn't outlive the facts.</li>
-          </ul>
-        </div>
-      </div>
-    </article>
-
     <article class="dossier reveal" id="t-theme" style="--c:#6b3f7a">
-      <header class="d-head"><span class="d-no">Track 05 · Most On-Theme</span><span class="d-file">File: A Blast from the Past</span></header>
+      <header class="d-head"><span class="d-no">Track 04 · Most On-Theme</span><span class="d-file">File: A Blast from the Past</span></header>
       <div class="d-body">
         <div class="d-brief">
           <span class="d-label">The brief</span>
