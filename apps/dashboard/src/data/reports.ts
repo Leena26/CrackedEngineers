@@ -1,6 +1,9 @@
 // Field reports as the control room reads them: follow-up "details" events folded into the report
 // they belong to (same logic as buildLog in apps/mobile/src/ui/reports.tsx).
-import { activeEvents, type DominoEvent, type HowKnown, type NodeId, type ReportDetails } from "@domino/engine";
+import {
+  activeEvents, CONTROL_ROOM, knownDevices, receivedBy, versionVector,
+  type DominoEvent, type HowKnown, type NodeId, type ReportDetails,
+} from "@domino/engine";
 
 export interface ReportEntry {
   id: string;
@@ -72,4 +75,18 @@ export function isReplay(events: readonly DominoEvent[]): boolean {
   return activeEvents(events).some((e) =>
     (e.kind === "heartbeat" && e.deviceName.includes("(REPLAY)")) ||
     (e.kind === "report" && !!e.note?.startsWith("REPLAY")));
+}
+
+/**
+ * Delivery receipt as the control room sees it: "Reached 2 of 3 devices".
+ * The control room has everything in its log; other devices from their heartbeats' `seen`.
+ */
+export function reachedText(eventId: string, events: readonly DominoEvent[], now: number): string | null {
+  const e = events.find((x) => x.id === eventId);
+  if (!e) return null;
+  const got = new Set(receivedBy(e, events, { [CONTROL_ROOM]: versionVector(events) }));
+  const all = new Set([...got, ...knownDevices(events, now, { includeControlRoom: true })]);
+  all.delete(e.deviceId);
+  if (!all.size) return null;
+  return `Reached ${[...all].filter((d) => got.has(d)).length} of ${all.size} device${all.size === 1 ? "" : "s"}`;
 }

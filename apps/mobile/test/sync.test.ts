@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deriveState, type DominoEvent } from "@domino/engine";
+import { deriveState, receivedBy, versionVector, type DominoEvent } from "@domino/engine";
 import { manchester } from "@domino/scenario";
 import { memoryKV, type KV } from "../src/lib/kv";
 import { EventStore, KEYS } from "../src/lib/store";
@@ -250,5 +250,71 @@ describe("LAN sync to base station", () => {
     const lan = new LanSync(store, "http://base:8787", { fetchImpl: srv.f, now });
     await lan.tick();
     expect(statusOf(store, "mast-a")).toBe("failed");
+  });
+});
+
+describe("delivery receipts", () => {
+  it("A files, B merges and sends a hello straight back: A knows B has it (no 15 s wait)", async () => {
+    const radio = new FakeRadio();
+    const a = await device(radio, "tab1", "Tablet 1");
+    const b = await device(radio, "ph1", "Phone 1");
+    radio.link("tab1", "ph1");
+    await settle();
+    const ev = fail(a.store, "substation-north");
+    expect(receivedBy(ev, a.store.events, a.hub.directVectors())).toEqual([]);
+    await settle();
+    expect(b.store.events.some((e) => e.id === ev.id)).toBe(true);
+    expect(receivedBy(ev, a.store.events, a.hub.directVectors())).toEqual(["ph1"]);
+  });
+
+  it("relay A -> B -> C (A and C never meet): C's heartbeat `seen` reaches A through B", async () => {
+    const radio = new FakeRadio();
+    const a = await device(radio, "A", "Tablet A");
+    const b = await device(radio, "B", "Phone B");
+    const c = await device(radio, "C", "Tablet C");
+    radio.link("A", "B");
+    radio.link("B", "C");
+    await settle();
+    const ev = fail(a.store, "substation-north");
+    await settle();
+    expect(c.store.events.some((e) => e.id === ev.id)).toBe(true);
+    expect(receivedBy(ev, a.store.events, a.hub.directVectors())).not.toContain("C");
+    // what Runtime.beat() sends: a heartbeat carrying this device's vector
+    c.store.append({ kind: "heartbeat", deviceName: "Tablet C", seen: versionVector(c.store.events) });
+    await settle();
+    expect(receivedBy(ev, a.store.events, a.hub.directVectors())).toContain("C");
+  });
+
+  it("the ack is debounced: 10 quick event messages produce at most 2 acks", async () => {
+    const radio = new FakeRadio();
+    const a = await device(radio, "tab1", "Tablet 1");
+    const b = await device(radio, "ph1", "Phone 1");
+    radio.link("tab1", "ph1");
+    await settle();
+    let hellos = 0;
+    const send = b.t.send.bind(b.t);
+    b.t.send = async (peer, data) => { if (JSON.parse(data).type === "hello") hellos++; return send(peer, data); };
+    for (let i = 0; i < 10; i++) a.store.append({ kind: "report", nodeId: "hospital", status: i % 2 ? "failed" : "working" });
+    await settle();
+    await new Promise((r) => setTimeout(r, 650));
+    await settle();
+    expect(hellos).toBeGreaterThanOrEqual(1);
+    expect(hellos).toBeLessThanOrEqual(2);
+  });
+
+  it("LAN: after a successful sync, the control room appears in the direct vectors", async () => {
+    const store = new EventStore(memoryKV(), { deviceId: "tab1", deviceName: "Tablet 1" }, now);
+    let log: DominoEvent[] = [];
+    const f = (async (_u: string, init: RequestInit) => {
+      const { mergeEvents, missingFor } = await import("@domino/engine");
+      const req = JSON.parse(String(init.body));
+      log = mergeEvents(log, req.events);
+      return { ok: true, status: 200, json: async () => ({ vector: versionVector(log), events: missingFor(log, req.vector) }) } as Response;
+    }) as unknown as typeof fetch;
+    const lan = new LanSync(store, "http://base:8080", { fetchImpl: f, now });
+    const ev = fail(store, "substation-north");
+    expect(lan.directVectors()).toEqual({});
+    expect(await lan.tick()).toBe(true);
+    expect(receivedBy(ev, store.events, lan.directVectors())).toEqual(["control-room"]);
   });
 });

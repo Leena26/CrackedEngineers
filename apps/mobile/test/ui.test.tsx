@@ -73,7 +73,7 @@ describe("field app (lay user)", () => {
 
     const banner = screen.getByTestId("banner").textContent!;
     expect(banner).toContain("Because Substation North is not working, Care Home may stop in about 1 hour");
-    expect(banner).toContain("shared with other devices when they are nearby");
+    expect(banner).toContain("Saved on this device · will send when someone is nearby");
     expect(banner).not.toMatch(/\d+:\d\d:\d\d/); // no stopwatch digits
   });
 

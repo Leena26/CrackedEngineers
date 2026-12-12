@@ -1,4 +1,4 @@
-import { missingFor, versionVector, type LanSyncRequest, type LanSyncResponse, type VersionVector } from "@domino/engine";
+import { CONTROL_ROOM, missingFor, versionVector, type LanSyncRequest, type LanSyncResponse, type VersionVector } from "@domino/engine";
 import type { EventStore } from "../lib/store";
 
 /**
@@ -39,6 +39,11 @@ export class LanSync {
     this.stop();
     if (this.url) this.start();
     this.changed();
+  }
+
+  /** What the base station has, as `{ "control-room": vector }`, once a sync has succeeded (delivery receipts). */
+  directVectors(): Record<string, VersionVector> {
+    return this.lastOkAt !== undefined ? { [CONTROL_ROOM]: this.serverVector } : {};
   }
 
   subscribe(fn: () => void) {
