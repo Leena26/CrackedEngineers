@@ -3,7 +3,6 @@ import type { NodeState, Prediction, ServiceNode } from "@domino/engine";
 import { backupLine, backupQuestion, plainStatus, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
 
-export const QUICK_NOTES = ["Flooded", "No fuel", "Smoke seen", "Road blocked", "No staff", "Generator on"];
 
 // ---------- One service, one row ----------
 
@@ -78,7 +77,9 @@ export interface FormContext {
   runsOn: { name: string; sector: ServiceNode["sector"] }[][];
   /** Services that would eventually stop if this one stops, soonest first */
   keepsRunning: { id: string; name: string; sector: ServiceNode["sector"] }[];
-  lastReport?: { word: string; tone: string; by: string; ago: string; note?: string };
+  lastReport?: { word: string; tone: string; by: string; ago: string; note?: string; photo?: string };
+  /** How many reports exist for this service (all devices). */
+  reportCount: number;
 }
 
 type Status3 = "working" | "struggling" | "failed";
@@ -93,6 +94,7 @@ export function ReportSheet(props: {
   onReport: (status: Status3) => void;
   onRestored: () => void;
   onClose: () => void;
+  onShowReports: () => void;
 }) {
   const [filed, setFiled] = useState<Status3 | "fixed" | null>(null);
   const { node, ctx } = props;
@@ -133,7 +135,12 @@ export function ReportSheet(props: {
 
         <div className="form-fields">
           <div className="field-box" data-testid="ctx-last">
-            <div className="field-label">Last report</div>
+            <div className="field-label">
+              Last report
+              {ctx.reportCount > 0 && (
+                <button className="link" onClick={props.onShowReports}>See all {ctx.reportCount} →</button>
+              )}
+            </div>
             {ctx.lastReport ? (
               <>
                 <div className={`field-value txt-${ctx.lastReport.tone}`}>{ctx.lastReport.word}</div>
@@ -141,6 +148,7 @@ export function ReportSheet(props: {
                   {ctx.lastReport.by} · {ctx.lastReport.ago}
                   {ctx.lastReport.note ? ` · “${ctx.lastReport.note}”` : ""}
                 </div>
+                {ctx.lastReport.photo && <img className="last-photo" src={ctx.lastReport.photo} alt="Last report photo" />}
               </>
             ) : (
               <>
@@ -223,61 +231,6 @@ export function ReportSheet(props: {
             </div>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ---------- Add details (after filing) ----------
-
-export function DetailsSheet(props: {
-  node: ServiceNode;
-  number: number;
-  onSave: (d: { note?: string; backupRunning?: boolean }) => void;
-  onClose: () => void;
-}) {
-  const [note, setNote] = useState<string | undefined>();
-  const [backup, setBackup] = useState<"yes" | "no" | "unknown">("unknown");
-  const { node } = props;
-  return (
-    <div className="sheet-backdrop" onClick={props.onClose}>
-      <div className="sheet form" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add details">
-        <div className="form-strip">
-          <span>Form CD-1 · Extra details</span>
-          <span>No. {String(props.number).padStart(4, "0")}</span>
-        </div>
-        <div className="sheet-head">
-          <span className="sheet-icon"><SectorIcon sector={node.sector} size={30} /></span>
-          <div className="sheet-titles">
-            <div className="sheet-title">{node.name}</div>
-            <div className="form-typed">All optional. Tap what applies.</div>
-          </div>
-          <button className="btn-close" onClick={props.onClose} aria-label="Close">✕</button>
-        </div>
-        <div className="sheet-question">What did you notice?</div>
-        <div className="extra-row wrap">
-          {QUICK_NOTES.map((q) => (
-            <button key={q} className={`chip big-chip ${note === q ? "on" : ""}`} onClick={() => setNote(note === q ? undefined : q)}>{q}</button>
-          ))}
-        </div>
-        {node.bufferMinutes > 0 && (
-          <>
-            <div className="sheet-question">{backupQuestion(node.bufferLabel)}</div>
-            <div className="extra-row">
-              {(["yes", "no", "unknown"] as const).map((v) => (
-                <button key={v} className={`chip big-chip ${backup === v ? "on" : ""}`} onClick={() => setBackup(v)}>
-                  {v === "yes" ? "Yes" : v === "no" ? "No" : "Don't know"}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <button
-          className="big plain"
-          onClick={() => props.onSave({ note, backupRunning: backup === "unknown" ? undefined : backup === "yes" })}
-        >
-          Save details
-        </button>
       </div>
     </div>
   );

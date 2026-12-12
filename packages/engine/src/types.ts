@@ -44,6 +44,28 @@ export interface ReportEvent extends EventBase {
   status: Exclude<Status, "unknown">;
   backupRunning?: boolean;
   note?: string;
+  /** Optional extra detail (METHANE-style). All additive: older devices ignore them. */
+  details?: ReportDetails;
+  /** Small JPEG data URL (kept under ~20 KB so it fits a Nearby payload). */
+  photo?: string;
+  /** Set when this event adds details to an earlier report (same status), so logs can merge them. */
+  detailsFor?: string;
+}
+
+export type HowKnown = "seen" | "told" | "unsure";
+export type PeopleAffected = "none" | "few" | "many" | "lots";
+export type YesNoUnsure = "yes" | "no" | "unsure";
+
+/** Based on the UK emergency-services METHANE checklist, in plain words. All optional. */
+export interface ReportDetails {
+  /** Source grading: how the reporter knows (Intelligence: reliability of the source). */
+  howKnown?: HowKnown;
+  hazards?: string[];
+  peopleAffected?: PeopleAffected;
+  injuries?: YesNoUnsure;
+  /** Can emergency vehicles reach it? */
+  access?: YesNoUnsure;
+  location?: { lat: number; lng: number; accuracyM?: number };
 }
 
 export interface RestoredEvent extends EventBase {

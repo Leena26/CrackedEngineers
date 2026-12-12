@@ -289,3 +289,14 @@ describe("inferSilence", () => {
 
 // keep StateMap import used for type-checking helpers
 export type _S = StateMap;
+
+describe("photos fit the mesh", () => {
+  it("a report with a max-size photo goes in its own chunk, under the 32 KB Nearby limit", () => {
+    const photo = "data:image/jpeg;base64," + "x".repeat(20_000 - 23);
+    const big: DominoEvent = { kind: "report", id: "a:1", deviceId: "a", seq: 1, ts: T, nodeId: "hospital", status: "failed", photo, details: { howKnown: "seen", hazards: ["Flooding"], location: { lat: 53.48, lng: -2.24, accuracyM: 10 } } };
+    const small: DominoEvent = { kind: "heartbeat", id: "a:2", deviceId: "a", seq: 2, ts: T, deviceName: "Tablet 1" };
+    const chunks = chunkEvents([big, small, big, small]);
+    for (const c of chunks) expect(new TextEncoder().encode(JSON.stringify({ type: "events", events: c })).length).toBeLessThan(32_768);
+    expect(chunks.flat().length).toBe(4);
+  });
+});

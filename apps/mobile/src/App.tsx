@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeCascade, deriveState, type DominoEvent, type NodeId, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
-import { Crest, DetailsSheet, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
+import { Crest, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
+import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
 import { COLUMNS, fmtAbout, fmtAgo, GROUPS, STATUS_WORD } from "./ui/format";
 
@@ -30,7 +31,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
   const [menu, setMenu] = useState(false);
-  const [details, setDetails] = useState<{ nodeId: NodeId; status: "working" | "struggling" | "failed"; number: number } | null>(null);
+  const [details, setDetails] = useState<{ nodeId: NodeId; status: "working" | "struggling" | "failed"; number: number; eventId: string } | null>(null);
+  const [log, setLog] = useState<{ onlyNode?: NodeId } | null>(null);
+  /** Reports from other devices since the log was last opened. */
+  const [seenAt, setSeenAt] = useState(Date.now());
   /** nodeId -> position in the falling sequence, while a domino ripple is playing. */
   const [ripple, setRipple] = useState<Map<NodeId, number>>(new Map());
   const rippleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -191,7 +195,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
             note: st.note,
           }
         : undefined;
+    const entries = buildLog(store.events, store.received).filter((e) => e.nodeId === nodeId);
+    if (lastReport && entries[0]?.photo) Object.assign(lastReport, { photo: entries[0].photo });
     return {
+      reportCount: entries.length,
       number: nextNumber(),
       deviceName: store.identity.deviceName,
       runsOn: node.dependsOn.map((g) => g.anyOf.flatMap((id) => (nodeById.get(id) ? [{ name: nodeById.get(id)!.name, sector: nodeById.get(id)!.sector }] : []))),
@@ -209,15 +216,15 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     showBanner(
       `Report No. ${String(number).padStart(4, "0")} filed. ${afterReport(nodeId, status)}`,
       () => undoTo(nodeId, prev),
-      () => setDetails({ nodeId, status, number }),
+      () => setDetails({ nodeId, status, number, eventId: ev.id }),
     );
   }
 
   /** Details never edit the log: they add a fuller copy of the same report. */
-  function saveDetails(d: { note?: string; backupRunning?: boolean }) {
+  function saveDetails(d: DetailsInput) {
     if (!details) return;
-    if (d.note || d.backupRunning !== undefined)
-      store.append({ kind: "report", nodeId: details.nodeId, status: details.status, ...(d.note ? { note: d.note } : {}), ...(d.backupRunning !== undefined ? { backupRunning: d.backupRunning } : {}) });
+    if (d.note || d.backupRunning !== undefined || d.details || d.photo)
+      store.append({ kind: "report", nodeId: details.nodeId, status: details.status, detailsFor: details.eventId, ...d });
     setDetails(null);
     setBanner(null);
     pushToast("Details added to the report");
@@ -257,6 +264,10 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   }
 
   const titlePress = useLongPress(() => setMenu(true));
+  const me = store.identity.deviceId;
+  const newCount = store.events.filter(
+    (e) => (e.kind === "report" || e.kind === "restored") && e.deviceId !== me && (store.received.get(e.id)?.at ?? 0) > seenAt,
+  ).length;
 
   // ---- one-sentence connection status ----
   const peers = rt.hub.peers.size;
@@ -283,6 +294,11 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
             <span className="brand-sub">{store.identity.deviceName}</span>
           </span>
         </div>
+        <button className="reports-btn" onClick={() => { setLog({}); setSeenAt(Date.now()); }} data-testid="reports-btn">
+          <ClipboardIcon />
+          Reports
+          {newCount > 0 && <span className="badge">{newCount} new</span>}
+        </button>
         <div className={`conn conn-${connTone}`} data-testid="conn">
           <span className="conn-dot" />
           <span>
@@ -326,6 +342,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
           pred={preds[selected]}
           now={now}
           ctx={formContext(selected)}
+          onShowReports={() => { setLog({ onlyNode: selected }); setSelected(null); setSeenAt(Date.now()); }}
           onReport={(s) => file(selected, s)}
           onRestored={() => restore(selected)}
           onClose={() => setSelected(null)}
@@ -358,6 +375,19 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
             <button className="btn-text" onClick={() => setMenu(false)}>Cancel</button>
           </div>
         </div>
+      )}
+
+      {log && (
+        <ReportsLog
+          events={store.events}
+          received={store.received}
+          nodeById={nodeById}
+          me={me}
+          nameOf={(id) => store.nameOf(id)}
+          now={now}
+          onlyNode={log.onlyNode}
+          onClose={() => { setLog(null); setSeenAt(Date.now()); }}
+        />
       )}
 
       {details && (
@@ -408,5 +438,13 @@ function SettingsSheet({ rt, onClose }: { rt: Runtime; onClose: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ClipboardIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8 11h8M8 15h8M8 19h5" />
+    </svg>
   );
 }

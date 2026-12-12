@@ -68,6 +68,8 @@ export class EventStore {
   events: DominoEvent[] = [];
   /** deviceId -> human name, learned from heartbeats and hello messages. */
   names = new Map<DeviceId, string>();
+  /** eventId -> how it reached this device (shown in the reports log). Not persisted. */
+  received = new Map<string, { source: string; at: number }>();
   private listeners = new Set<(c: StoreChange) => void>();
   private saving: Promise<void> = Promise.resolve();
 
@@ -121,6 +123,8 @@ export class EventStore {
     const added = incoming.filter((e) => isEvent(e) && !have.has(e.id));
     if (!added.length) return [];
     const unique = mergeEvents(added, []);
+    const at = this.now();
+    for (const e of unique) this.received.set(e.id, { source, at });
     this.events = mergeEvents(this.events, unique);
     this.learnNames(unique);
     this.persist();

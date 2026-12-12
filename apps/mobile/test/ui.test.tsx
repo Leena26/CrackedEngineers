@@ -120,31 +120,88 @@ describe("field app (lay user)", () => {
     expect(last).toContain("Flooded");
   });
 
-  it("details come after filing: note and backup are added as a fuller copy of the report", async () => {
+  it("details come after filing and are linked to the original report", async () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
     expect(screen.getByTestId("banner").textContent).toContain("Report No. 0001 filed");
+    const original = rt.store.events.find((e) => e.kind === "report")!;
     fireEvent.click(screen.getByRole("button", { name: "Add details" }));
-    fireEvent.click(screen.getByRole("button", { name: "Flooded" }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    fireEvent.click(screen.getByRole("button", { name: "I can see it myself" }));
+    // two quick taps in the same tick must both stick
+    act(() => {
+      screen.getByRole("button", { name: "Flooding" }).click();
+      screen.getByRole("button", { name: "Road blocked" }).click();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Many (10–100)" }));
     expect(screen.getByText("Is the generator running?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     const reports = rt.store.events.filter((e) => e.kind === "report");
     expect(reports.length).toBe(2);
-    expect(reports[1]).toMatchObject({ status: "struggling", note: "Flooded", backupRunning: true });
-    // what the person reported wins: Problems + their note, with the time left
+    expect(reports[1]).toMatchObject({
+      status: "struggling",
+      detailsFor: original.id,
+      note: "Flooding, Road blocked",
+      details: { howKnown: "seen", hazards: ["Flooding", "Road blocked"], peopleAffected: "many" },
+    });
+    // what the person reported wins on the row
     expect(label("hospital")).toBe("City Hospital: Problems");
-    expect(screen.getByTestId("tile-hospital").textContent).toContain("Flooded · Generator · 12 hours left");
+    expect(screen.getByTestId("tile-hospital").textContent).toContain("Flooding, Road blocked");
   });
 
-  it("'Don't know' for the backup adds nothing", async () => {
+  it("Skip adds nothing; Save with nothing chosen adds nothing", async () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
     fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     expect(rt.store.events.filter((e) => e.kind === "report").length).toBe(1);
+  });
+
+  it("reports log: one card per report with details folded in, and how each one arrived", async () => {
+    const { rt } = await setup();
+    fireEvent.click(screen.getByTestId("tile-hospital"));
+    fireEvent.click(screen.getByRole("button", { name: "Problems" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fire or smoke" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    act(() => {
+      rt.store.mergeIn(
+        [
+          { kind: "heartbeat", id: "ph:1", deviceId: "ph", seq: 1, ts: Date.now(), deviceName: "Phone 1" },
+          { kind: "report", id: "ph:2", deviceId: "ph", seq: 2, ts: Date.now(), nodeId: "mast-b", status: "failed", details: { howKnown: "told", injuries: "yes" } },
+        ],
+        "Phone 1",
+      );
+    });
+    expect(screen.getByTestId("reports-btn").textContent).toContain("1 new");
+    fireEvent.click(screen.getByTestId("reports-btn"));
+    const log = screen.getByTestId("reports-log");
+    expect(log.querySelectorAll(".log-card").length).toBe(2); // details folded into the hospital card
+    const phone = screen.getByTestId("log-ph:2").textContent!;
+    expect(phone).toContain("Received directly from Phone 1 (no internet)");
+    expect(phone).toContain("Second-hand");
+    expect(phone).toContain("Hurt: Yes");
+    const mine = log.querySelector(".log-card:not([data-testid='log-ph:2'])")!.textContent!;
+    expect(mine).toContain("Filed on this tablet");
+    expect(mine).toContain("Fire or smoke");
+    fireEvent.click(screen.getByRole("button", { name: /^From others/ }));
+    expect(log.querySelectorAll(".log-card").length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close reports" }));
+    expect(screen.getByTestId("reports-btn").textContent).not.toContain("new");
+  });
+
+  it("the form links to all reports for that service", async () => {
+    const { rt } = await setup();
+    act(() => {
+      rt.store.append({ kind: "report", nodeId: "water-pump", status: "struggling" });
+      rt.store.append({ kind: "report", nodeId: "hospital", status: "struggling" });
+    });
+    fireEvent.click(screen.getByTestId("tile-water-pump"));
+    fireEvent.click(screen.getByRole("button", { name: "See all 1 →" }));
+    expect(screen.getByTestId("reports-log").querySelectorAll(".log-card").length).toBe(1);
   });
 
   it("with the stamp on, the report is filed after the REPORTED stamp shows", async () => {
@@ -232,5 +289,46 @@ describe("backup wording", () => {
       expect(backupQuestion(n.bufferLabel)).not.toBe("Is the backup working?");
       expect(backupLine(n.bufferLabel, n.bufferMinutes)).toMatch(/^If cut off: lasts about \d+ (hours?|minutes) on its /);
     }
+  });
+});
+
+describe("details form with camera and GPS", () => {
+  it("adds a photo and a location when available", async () => {
+    const { DetailsSheet } = await import("../src/ui/reports");
+    const node = manchester.nodes.find((n) => n.id === "care-home")!;
+    let saved: unknown;
+    const tinyJpeg = "data:image/jpeg;base64," + "A".repeat(1000);
+    render(
+      <DetailsSheet
+        node={node}
+        number={3}
+        capture={{ photo: async () => tinyJpeg, locate: async () => ({ lat: 53.48071, lng: -2.23743, accuracyM: 12 }) }}
+        onSave={(d) => (saved = d)}
+        onClose={() => {}}
+      />,
+    );
+    expect(await screen.findByText("53.48071, -2.23743 (±12 m)")).toBeTruthy();
+    expect(screen.getByText("Are there backup supplies left?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Take a photo/ }));
+    expect(await screen.findByTestId("photo-preview")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    expect(saved).toMatchObject({ photo: tinyJpeg, details: { location: { lat: 53.48071, lng: -2.23743, accuracyM: 12 } } });
+  });
+
+  it("no GPS fix: location is simply left out", async () => {
+    const { DetailsSheet } = await import("../src/ui/reports");
+    let saved: Record<string, unknown> = {};
+    render(
+      <DetailsSheet
+        node={manchester.nodes[0]}
+        number={1}
+        capture={{ photo: async () => null, locate: async () => null }}
+        onSave={(d) => (saved = d as Record<string, unknown>)}
+        onClose={() => {}}
+      />,
+    );
+    expect(await screen.findByText("No GPS fix here.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    expect(saved).toEqual({});
   });
 });
