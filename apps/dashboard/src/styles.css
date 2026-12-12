@@ -74,5 +74,28 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .timeline pre { margin: 0; font-size: 13px; line-height: 1.5; color: var(--green); white-space: pre-wrap; }
 
 .stages { display: flex; flex-direction: column; justify-content: space-around; }
-.stage { display: flex; align-items: center; gap: 10px; color: var(--muted); letter-spacing: 1px; }
-.stage .num { border: 1px solid var(--muted); width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; }
+.stage { display: flex; align-items: center; gap: 10px; color: var(--muted); letter-spacing: 1px; transition: color 0.3s; }
+.stage .num { border: 1px solid var(--muted); width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; flex: none; transition: all 0.3s; }
+.stage .sname { display: flex; flex-direction: column; }
+.stage small { font-size: 11px; letter-spacing: 0; opacity: 0.8; }
+.stage.lit { color: var(--green); text-shadow: 0 0 8px rgba(57, 255, 138, 0.6); }
+.stage.lit .num { background: var(--green); color: var(--bg); border-color: var(--green); box-shadow: 0 0 10px var(--green); }
+
+/* What-if mode */
+.lenses button.on-amber { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+.main.whatif-mode .graph { outline: 2px dashed var(--amber); outline-offset: -2px; }
+.whatif-panel h2 { color: var(--amber); }
+.whatif-panel .exit { margin-top: 14px; width: 100%; font: inherit; font-size: 15px; padding: 8px; background: transparent;
+  color: var(--amber); border: 1px solid var(--amber); cursor: pointer; letter-spacing: 1px; }
+.whatif-panel .exit:hover { background: var(--amber); color: var(--bg); }
+.dot.hatch { background: repeating-linear-gradient(45deg, var(--amber) 0 3px, #1a1200 3px 6px) !important; }
+.amber { color: var(--amber); }
+
+/* Hover card */
+.graph-wrap { position: relative; min-height: 0; display: flex; }
+.graph-wrap .graph { flex: 1; }
+.hover-card { position: absolute; z-index: 5; pointer-events: none; min-width: 220px; max-width: 300px;
+  background: #0b120ef2; border: 1px solid var(--green); padding: 8px 10px; font-size: 13px; line-height: 1.5; }
+.hover-card b { color: var(--green); }
+.hover-card .warn { color: var(--amber); }
+.hover-card .tag { display: inline-block; margin: 2px 0; }

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import type { NodeId } from "@domino/engine";
+import { useEffect, useMemo, useState } from "react";
+import { whatIf, type NodeId } from "@domino/engine";
 import { useDominoState, useInternetCheck } from "./data/useDominoState";
 import { Graph } from "./components/Graph";
-import { DevicesPanel, LensPanel, StagesPanel, Timeline } from "./components/Panels";
+import { DevicesPanel, LensPanel, StagesPanel, Timeline, WhatIfPanel } from "./components/Panels";
 
 export type Lens = "overview" | "cascade" | "risk" | "restore";
 const LENSES: { id: Lens; label: string }[] = [
@@ -18,7 +18,19 @@ const lensFromHash = (): Lens => {
 };
 
 export default function App() {
-  const view = useDominoState();
+  const live = useDominoState();
+  // ?break=telecom-exchange,water-pump opens what-if with those broken (shareable what-if link).
+  const initialBreak = new URLSearchParams(location.search).get("break")?.split(",").filter(Boolean) ?? [];
+  const [whatIfOn, setWhatIfOn] = useState(initialBreak.length > 0);
+  const [broken, setBroken] = useState<NodeId[]>(initialBreak);
+  // What-if never changes the real state: it only swaps the predictions shown.
+  const view = useMemo(
+    () => (whatIfOn && broken.length
+      ? { ...live, predictions: whatIf(live.scenario, live.state, broken, live.now) }
+      : live),
+    [live, whatIfOn, broken],
+  );
+  const exitWhatIf = () => { setWhatIfOn(false); setBroken([]); };
   const internet = useInternetCheck();
   const [lens, setLensState] = useState<Lens>(lensFromHash);
   const [selected, setSelected] = useState<NodeId | null>(null);
@@ -32,6 +44,10 @@ export default function App() {
 
   // Clicking a node on the overview jumps to the Cascade lens to explain it.
   const select = (id: NodeId | null) => {
+    if (whatIfOn) {
+      if (id) setBroken((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
+      return;
+    }
     setSelected(id);
     if (id && lens === "overview") setLens("cascade");
   };
@@ -59,20 +75,27 @@ export default function App() {
             {l.label}
           </button>
         ))}
-        <button className="whatif" disabled title="Phase 3">What-if: OFF</button>
+        <button className={`whatif ${whatIfOn ? "on-amber" : ""}`} onClick={() => (whatIfOn ? exitWhatIf() : setWhatIfOn(true))}>
+          {whatIfOn ? "What-if: ON · click to exit" : "What-if: OFF"}
+        </button>
       </nav>
 
-      <main className="main">
-        <Graph view={view} lens={lens} selected={selected} onSelect={select} />
+      <main className={`main ${whatIfOn ? "whatif-mode" : ""}`}>
+        <Graph view={view} lens={lens} selected={whatIfOn ? null : selected} onSelect={select} broken={whatIfOn ? broken : []} />
         <aside className="side">
-          <LensPanel view={view} lens={lens} selected={selected} onSelect={(id) => setSelected(id)} />
+          {whatIfOn ? (
+            <WhatIfPanel view={view} real={live.predictions} broken={broken}
+              onUnbreak={(id) => setBroken((b) => b.filter((x) => x !== id))} onExit={exitWhatIf} />
+          ) : (
+            <LensPanel view={view} lens={lens} selected={selected} onSelect={(id) => setSelected(id)} />
+          )}
         </aside>
       </main>
 
       <footer className="bottom">
         <DevicesPanel view={view} />
         <Timeline view={view} />
-        <StagesPanel />
+        <StagesPanel view={live} />
       </footer>
     </div>
   );

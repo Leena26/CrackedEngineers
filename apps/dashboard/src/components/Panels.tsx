@@ -1,4 +1,5 @@
-import type { NodeId } from "@domino/engine";
+import { useEffect, useRef, useState } from "react";
+import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, clock, countdown, nameOf } from "../format";
@@ -174,17 +175,87 @@ export function Timeline({ view }: P) {
   );
 }
 
-/** Intelligence Evolved: the four stages. Phase 3 lights these from real activity. */
-export function StagesPanel() {
-  const stages = ["Collection", "Processing", "Analysis", "Dissemination"];
+/**
+ * Intelligence Evolved: the four stages, lit by real activity. When the event log changes, the
+ * stages light in order (the pipeline really does run in that order on each update).
+ */
+export function StagesPanel({ view }: P) {
+  const [lit, setLit] = useState(-1);
+  const sig = `${view.events.length}:${view.events[view.events.length - 1]?.id ?? ""}`;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current && view.events.length === 0) return;
+    first.current = false;
+    const timers = [0, 1, 2, 3].map((i) => setTimeout(() => setLit(i), i * 350));
+    timers.push(setTimeout(() => setLit(-1), 4 * 350 + 1800));
+    return () => timers.forEach(clearTimeout);
+  }, [sig]);
+
+  const reports = view.events.filter((e) => e.kind === "report" || e.kind === "restored").length;
+  const recentDevices = new Set(view.events.filter((e) => view.now - e.ts < 3 * 60_000).map((e) => e.deviceId)).size;
+  const preds = Object.values(view.predictions);
+  const failed = preds.filter((p) => p.status === "failed").length;
+  const atRisk = preds.filter((p) => p.status === "struggling" && p.failAt !== undefined).length;
+
+  const stages = [
+    { name: "Collection", detail: `${reports} field reports` },
+    { name: "Processing", detail: `${view.events.length} events merged` },
+    { name: "Analysis", detail: `${failed} failed · ${atRisk} at risk` },
+    { name: "Dissemination", detail: `${recentDevices} devices in sync` },
+  ];
   return (
     <section className="panel stages">
       {stages.map((s, i) => (
-        <div key={s} className="stage">
+        <div key={s.name} className={`stage ${lit >= i ? "lit" : ""}`}>
           <span className="num">{i + 1}</span>
-          {s}
+          <span className="sname">{s.name}<small>{s.detail}</small></span>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** What-if mode: hypothetical breaks and what they would change. Never touches the real state. */
+export function WhatIfPanel({ view, real, broken, onUnbreak, onExit }: P & {
+  real: Record<NodeId, Prediction>; broken: NodeId[]; onUnbreak: (id: NodeId) => void; onExit: () => void;
+}) {
+  const { scenario, predictions, now } = view;
+  const changed = scenario.nodes
+    .filter((n) => !broken.includes(n.id))
+    .map((n) => ({ n, was: real[n.id], will: predictions[n.id] }))
+    .filter(({ was, will }) => will.failAt !== undefined && (was.failAt === undefined || will.failAt < was.failAt))
+    .sort((a, b) => a.will.failAt! - b.will.failAt!);
+  const when = (p?: Prediction) => (p?.failAt === undefined ? "OK" : p.failAt <= now ? "NOW" : countdown(p.failAt - now));
+  return (
+    <section className="panel whatif-panel">
+      <h2>What-if (inferred, not real)</h2>
+      <p className="muted">Click services on the map to break them. Real reports are untouched.</p>
+      {broken.length === 0 ? (
+        <p className="big">Nothing broken yet.</p>
+      ) : (
+        <>
+          <ul className="rows">
+            {broken.map((id) => (
+              <li key={id} className="click" onClick={() => onUnbreak(id)} title="Click to un-break">
+                <span className="dot hatch" />
+                <span className="name">{nameOf(scenario, id)}</span>
+                <span className="time">BROKEN ✕</span>
+              </li>
+            ))}
+          </ul>
+          <h2 style={{ marginTop: 14 }}>Would change</h2>
+          {changed.length === 0 && <p className="muted">No knock-on effects.</p>}
+          <ul className="rows">
+            {changed.map(({ n, was, will }) => (
+              <li key={n.id}>
+                <span className="name">{n.name}</span>
+                <span className="time"><s className="muted">{when(was)}</s> → <b className="amber">{when(will)}</b></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <button className="exit" onClick={onExit}>Exit what-if</button>
     </section>
   );
 }

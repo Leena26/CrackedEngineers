@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
 import type { NodeId } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
-import { countdown } from "../format";
+import { ago, countdown, nameOf } from "../format";
 
 export const STATUS_COLOR: Record<string, string> = {
   working: "#39ff8a",
@@ -17,14 +17,24 @@ interface Props {
   lens: Lens;
   selected: NodeId | null;
   onSelect: (id: NodeId | null) => void;
+  /** What-if mode: these nodes are hypothetically broken (predictions in `view` are already what-if). */
+  broken?: NodeId[];
 }
+
+// Amber/black diagonal stripes for "broken in what-if" (plan: hatched amber).
+const HATCH = "data:image/svg+xml;utf8," + encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='#ffb000'/>` +
+  `<path d='M-4 4 L4 -4 M0 16 L16 0 M12 20 L20 12' stroke='#1a1200' stroke-width='4'/></svg>`);
+
+interface Hover { id: NodeId; x: number; y: number }
 
 // Scenario positions are 0..1000 square; the box is wide, so stretch x to use the space.
 const SCALE_X = 1.8;
 const SCALE_Y = 1;
 
-export function Graph({ view, lens, selected, onSelect }: Props) {
+export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
   const cy = useRef<Core | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -96,9 +106,20 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
         { selector: "node.dim", style: { opacity: 0.25 } },
         { selector: "edge.dim", style: { opacity: 0.15 } },
         { selector: "node.sel", style: { "border-color": "#ffffff", "border-width": 4 } },
+        // Prediction that only holds in what-if / from silence: dashed outline = lower confidence.
+        { selector: "node.inferred", style: { "border-style": "dashed", "border-color": "#ffffff", "border-width": 3 } },
+        { selector: "node.broken", style: {
+            "background-image": HATCH, "background-fit": "cover", "border-color": "#ffb000", "border-width": 3 } },
+        // Old report (confidence < 0.4): faded and dotted.
+        { selector: "node.stale", style: { "border-style": "dotted", "border-color": "#7a8a80", "border-width": 3 } },
       ],
     });
     c.on("tap", "node", (e) => onSelectRef.current(e.target.id()));
+    c.on("mouseover", "node", (e) => {
+      const p = e.target.renderedPosition();
+      setHover({ id: e.target.id(), x: p.x, y: p.y });
+    });
+    c.on("mouseout", "node", () => setHover(null));
     c.on("tap", (e) => { if (e.target === c) onSelectRef.current(null); });
     cy.current = c;
     // Refit whenever the box changes size (first layout pass, window resize, panel changes).
@@ -139,6 +160,7 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
         const conf = state[n.id]?.confidence ?? 1;
         let size = 40;
         let label = n.name;
+        const stale = conf < 0.4;
 
         if (lens === "risk") {
           const s = spof.find((x) => x.nodeId === n.id);
@@ -150,15 +172,19 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
         } else if (p?.failAt && p.status !== "failed") {
           label += `\n${countdown(p.failAt - now)}`;
         } else if (p?.status === "failed") {
-          label += "\nFAILED";
+          label += broken.includes(n.id) ? "\nBROKEN (what-if)" : "\nFAILED";
         }
+        if (stale) label += "\nold report";
 
         el.data({
           text: label,
           size,
           color: STATUS_COLOR[p?.status ?? "unknown"],
-          opacity: conf < 0.4 ? 0.45 : 1, // "old report" fade
+          opacity: stale ? 0.45 : 1, // "old report" fade
         });
+        el.toggleClass("stale", stale && !broken.includes(n.id));
+        el.toggleClass("inferred", !!p?.inferred && !broken.includes(n.id));
+        el.toggleClass("broken", broken.includes(n.id));
         el.toggleClass("dim", !!focus && !focus.has(n.id));
         el.toggleClass("sel", n.id === selected);
       }
@@ -168,7 +194,50 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
         e.toggleClass("dim", !!focus && !(focus.has(e.data("source")) && focus.has(e.data("target"))));
       });
     });
-  }, [view, lens, selected]);
+  }, [view, lens, selected, broken]);
 
-  return <div ref={box} className="graph" />;
+  const deviceNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of view.events) if (e.kind === "heartbeat") m.set(e.deviceId, e.deviceName);
+    return m;
+  }, [view.events]);
+
+  return (
+    <div className="graph-wrap">
+      <div ref={box} className="graph" />
+      {hover && <HoverCard view={view} id={hover.id} x={hover.x} y={hover.y} deviceNames={deviceNames} broken={broken} />}
+    </div>
+  );
+}
+
+/** Who reported it, when, and how much to trust it (plan.md Phase 3). */
+function HoverCard({ view, id, x, y, deviceNames, broken }: {
+  view: DominoView; id: NodeId; x: number; y: number; deviceNames: Map<string, string>; broken: NodeId[];
+}) {
+  const node = view.scenario.nodes.find((n) => n.id === id);
+  const s = view.state[id];
+  const p = view.predictions[id];
+  if (!node) return null;
+  const pct = Math.round((s?.confidence ?? 1) * 100);
+  return (
+    <div className="hover-card" style={{ left: x + 18, top: y - 10 }}>
+      <b>{node.name}</b>
+      {broken.includes(id) && <div className="tag">broken in what-if</div>}
+      {s?.reportedAt ? (
+        <>
+          <div>Reported <b>{s.status}</b>{s.backupRunning ? " (on backup)" : ""}</div>
+          <div>by {deviceNames.get(s.byDevice ?? "") ?? s.byDevice} · {ago(view.now - s.reportedAt)}</div>
+          {s.note && <div>“{s.note}”</div>}
+          <div className={pct < 40 ? "warn" : ""}>Confidence {pct}%{pct < 40 ? " · old report, check again" : ""}</div>
+        </>
+      ) : (
+        <div className="muted">No report yet (assumed working)</div>
+      )}
+      {p?.failAt !== undefined && p.status !== "failed" && (
+        <div>Fails in <b>{countdown(p.failAt - view.now)}</b>{p.cause.length > 1 ? ` via ${nameOf(view.scenario, p.cause[0])}` : ""}</div>
+      )}
+      {p?.inferred && <div className="tag">inferred</div>}
+      {node.bufferLabel && <div className="muted">Backup: {node.bufferLabel}, {Math.round(node.bufferMinutes / 6) / 10} h</div>}
+    </div>
+  );
 }
