@@ -47,10 +47,12 @@ export function plainStatus(state: NodeState, p: Prediction, now: number, nameOf
   }
   if (p.status === "unknown") return { tone: "unknown", word: "Not known", stale };
   if (p.failAt !== undefined && p.minutesLeft !== undefined) {
+    // what a person reported wins over what we worked out
+    const time = `${cap(bufferLabel ?? "backup")} · ${fmtAbout(p.minutesLeft).replace("about ", "")} left`;
     return {
       tone: "warn",
-      word: "On backup",
-      detail: `${cap(bufferLabel ?? "backup")} · ${fmtAbout(p.minutesLeft).replace("about ", "")} left`,
+      word: state.status === "struggling" ? "Problems" : "On backup",
+      detail: state.note ? `${state.note} · ${time}` : time,
       urgent: p.minutesLeft <= 120,
       stale,
     };
@@ -79,3 +81,23 @@ export const GROUPS: { title: string; sectors: Sector[] }[] = [
   { title: "Roads & fuel", sectors: ["transport", "fuel"] },
   { title: "Council", sectors: ["gov"] },
 ];
+
+/** Natural question and phrase for each kind of backup, so the wording is never ungrammatical. */
+const BACKUP_WORDS: Record<string, { question: string; phrase: string }> = {
+  battery: { question: "Is the battery still running?", phrase: "its battery" },
+  generator: { question: "Is the generator running?", phrase: "its generator" },
+  "water tank": { question: "Is there still water in the tank?", phrase: "its water tank" },
+  stock: { question: "Is there fuel stock left?", phrase: "its fuel stock" },
+  ups: { question: "Is the emergency power (UPS) on?", phrase: "its emergency power" },
+  "backup supplies": { question: "Are there backup supplies left?", phrase: "its backup supplies" },
+};
+
+export function backupQuestion(label?: string): string {
+  return BACKUP_WORDS[(label ?? "").toLowerCase()]?.question ?? "Is the backup working?";
+}
+
+/** "If cut off: lasts about 1 hour on its backup supplies" */
+export function backupLine(label: string | undefined, minutes: number): string {
+  const phrase = BACKUP_WORDS[(label ?? "").toLowerCase()]?.phrase ?? "its backup";
+  return `If cut off: lasts ${fmtAbout(minutes)} on ${phrase}`;
+}

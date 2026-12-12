@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { NodeState, Prediction, ServiceNode } from "@domino/engine";
-import { fmtAbout, plainStatus, STATUS_WORD } from "./format";
+import { backupLine, backupQuestion, plainStatus, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
 
 export const QUICK_NOTES = ["Flooded", "No fuel", "Smoke seen", "Road blocked", "No staff", "Generator on"];
@@ -146,7 +146,7 @@ export function ReportSheet(props: {
               <>
                 <div className="field-value">No reports yet</div>
                 <div className="field-note">
-                  {s.tone === "ok" ? "Assumed working" : `Shown as ${s.word.toLowerCase()}: ${s.detail ?? "worked out from other reports"}`}
+                  {s.tone === "ok" ? "Assumed working" : `Worked out from other reports${s.detail ? ` · ${s.detail}` : ""}`}
                 </div>
               </>
             )}
@@ -171,9 +171,7 @@ export function ReportSheet(props: {
               <div className="field-note">The national grid (outside this town)</div>
             )}
             {node.bufferMinutes > 0 && (
-              <div className="field-note">
-                Backup: {node.bufferLabel ?? "backup"} · {fmtAbout(node.bufferMinutes).replace("about ", "")}
-              </div>
+              <div className="field-note">{backupLine(node.bufferLabel, node.bufferMinutes)}</div>
             )}
           </div>
 
@@ -264,7 +262,7 @@ export function DetailsSheet(props: {
         </div>
         {node.bufferMinutes > 0 && (
           <>
-            <div className="sheet-question">Is the {node.bufferLabel ?? "backup"} running?</div>
+            <div className="sheet-question">{backupQuestion(node.bufferLabel)}</div>
             <div className="extra-row">
               {(["yes", "no", "unknown"] as const).map((v) => (
                 <button key={v} className={`chip big-chip ${backup === v ? "on" : ""}`} onClick={() => setBackup(v)}>

@@ -90,7 +90,7 @@ describe("field app (lay user)", () => {
     const runsOn = screen.getByTestId("ctx-runs-on").textContent!;
     expect(runsOn).toContain("Substation North or Substation South");
     expect(runsOn).toContain("Water Tower");
-    expect(runsOn).toContain("Backup: generator · 12 hours");
+    expect(runsOn).toContain("If cut off: lasts about 12 hours on its generator");
     expect(screen.getByTestId("ctx-keeps").textContent).toContain("Nothing else depends on it");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
@@ -128,11 +128,14 @@ describe("field app (lay user)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add details" }));
     fireEvent.click(screen.getByRole("button", { name: "Flooded" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByText("Is the generator running?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     const reports = rt.store.events.filter((e) => e.kind === "report");
     expect(reports.length).toBe(2);
     expect(reports[1]).toMatchObject({ status: "struggling", note: "Flooded", backupRunning: true });
-    expect(screen.getByTestId("tile-hospital").textContent).toContain("Generator · 12 hours left");
+    // what the person reported wins: Problems + their note, with the time left
+    expect(label("hospital")).toBe("City Hospital: Problems");
+    expect(screen.getByTestId("tile-hospital").textContent).toContain("Flooded · Generator · 12 hours left");
   });
 
   it("'Don't know' for the backup adds nothing", async () => {
@@ -219,5 +222,15 @@ describe("field app (lay user)", () => {
     render(<App rt={rt2} scenario={manchester} />);
     expect(label("substation-north")).toBe("Substation North: Not working");
     rt2.stop();
+  });
+});
+
+describe("backup wording", () => {
+  it("every backup label in the scenario gets a grammatical question and phrase", async () => {
+    const { backupQuestion, backupLine } = await import("../src/ui/format");
+    for (const n of manchester.nodes.filter((n) => n.bufferMinutes > 0)) {
+      expect(backupQuestion(n.bufferLabel)).not.toBe("Is the backup working?");
+      expect(backupLine(n.bufferLabel, n.bufferMinutes)).toMatch(/^If cut off: lasts about \d+ (hours?|minutes) on its /);
+    }
   });
 });
