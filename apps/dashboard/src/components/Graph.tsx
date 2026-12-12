@@ -102,9 +102,11 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
     c.on("tap", (e) => { if (e.target === c) onSelectRef.current(null); });
     cy.current = c;
     // Refit whenever the box changes size (first layout pass, window resize, panel changes).
-    const ro = new ResizeObserver(() => { c.resize(); c.fit(undefined, 60); });
+    const refit = () => { c.resize(); c.fit(undefined, 60); };
+    const ro = new ResizeObserver(refit);
     ro.observe(box.current);
-    return () => { ro.disconnect(); c.destroy(); };
+    const raf = requestAnimationFrame(refit); // belt and braces: a slow first layout once left it blank
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); c.destroy(); };
   }, [view.scenario]);
 
   // Restyle on every data/lens change (cheap: 13 nodes).
