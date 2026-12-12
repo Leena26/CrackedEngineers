@@ -374,6 +374,17 @@ describe("reports badge", () => {
       );
     });
     expect(screen.getByTestId("reports-btn").textContent).toContain("1 new");
+    // a report plus its details copy is still one new report
+    act(() => {
+      rt.store.mergeIn(
+        [
+          { kind: "report", id: "ph:4", deviceId: "ph", seq: 4, ts: t - 2000, nodeId: "fuel-depot", status: "struggling" },
+          { kind: "report", id: "ph:5", deviceId: "ph", seq: 5, ts: t - 1000, nodeId: "fuel-depot", status: "struggling", detailsFor: "ph:4", note: "No fuel" },
+        ],
+        "Phone 1",
+      );
+    });
+    expect(screen.getByTestId("reports-btn").textContent).toContain("2 new");
     rt.stop();
   });
 });
