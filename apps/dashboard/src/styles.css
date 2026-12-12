@@ -22,6 +22,8 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .badge { padding: 4px 10px; border: 1px solid; font-size: 13px; letter-spacing: 1px; }
 .badge.offline { margin-left: auto; color: var(--green); border-color: var(--green); }
 .badge.mock { color: var(--amber); border-color: var(--amber); }
+.badge.live { color: var(--green); border-color: var(--green); }
+.badge.down { color: var(--red); border-color: var(--red); }
 
 .lenses { display: flex; gap: 6px; }
 .lenses button {

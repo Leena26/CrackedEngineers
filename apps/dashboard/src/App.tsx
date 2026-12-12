@@ -41,6 +41,11 @@ export default function App() {
         <h1>DOMINO <span>· CONTROL ROOM</span></h1>
         <span className="scenario">{view.scenario.name} · illustrative data</span>
         {view.source === "mock" && <span className="badge mock">MOCK DATA</span>}
+        {view.source === "live" && (
+          <span className={`badge ${view.connected ? "live" : "down"}`}>
+            {view.connected ? "● BASE STATION LINKED" : "○ BASE STATION LOST · retrying"}
+          </span>
+        )}
         <span className="badge offline">No internet in use · LAN only</span>
       </header>
 
