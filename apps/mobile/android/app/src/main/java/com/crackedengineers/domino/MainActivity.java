@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DominoNearbyPlugin.class);
+        registerPlugin(DominoSpeechPlugin.class);
         super.onCreate(savedInstanceState);
         // Tablets (control-room style, 3 columns) stay landscape; phones (one-handed in the field) stay portrait.
         boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
