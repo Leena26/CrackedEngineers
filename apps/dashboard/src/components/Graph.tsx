@@ -7,12 +7,15 @@ import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, countdown, nameOf } from "../format";
 
+// Same palette as the tablet app: olive / ochre / signal red / grey.
 export const STATUS_COLOR: Record<string, string> = {
-  working: "#39ff8a",
-  struggling: "#ffb000",
-  failed: "#ff3b3b",
-  unknown: "#7a8a80",
+  working: "#4d6b2a",
+  struggling: "#a8640f",
+  failed: "#b3261e",
+  unknown: "#7a7466",
 };
+const INK = "#1c2a44";
+const PAPER = "#fbf6ea";
 
 interface Props {
   view: DominoView;
@@ -25,13 +28,13 @@ interface Props {
 
 // Amber/black diagonal stripes for "broken in what-if" (plan: hatched amber).
 const HATCH = "data:image/svg+xml;utf8," + encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='#ffb000'/>` +
-  `<path d='M-4 4 L4 -4 M0 16 L16 0 M12 20 L20 12' stroke='#1a1200' stroke-width='4'/></svg>`);
+  `<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><rect width='16' height='16' fill='#a8640f'/>` +
+  `<path d='M-4 4 L4 -4 M0 16 L16 0 M12 20 L20 12' stroke='#1c2a44' stroke-width='4'/></svg>`);
 
 interface Hover { id: NodeId; x: number; y: number }
 
 // Scenario positions are 0..1000 square; the box is wide, so stretch x to use the space.
-const SCALE_X = 1.8;
+const SCALE_X = 1.45;
 const SCALE_Y = 1;
 
 export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
@@ -49,7 +52,8 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
     for (const n of scenario.nodes) {
       elements.push({
         group: "nodes",
-        data: { id: n.id, label: n.name },
+        // Defaults so the style never sees undefined data before the first restyle (that race blanked the map).
+        data: { id: n.id, label: n.name, text: n.name, size: 50, color: STATUS_COLOR.unknown, opacity: 1 },
         position: { x: n.position.x * SCALE_X, y: n.position.y * SCALE_Y },
       });
       n.dependsOn.forEach((g, gi) =>
@@ -76,18 +80,19 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
           selector: "node",
           style: {
             "background-color": "data(color)",
-            "border-width": 2,
-            "border-color": "#0b120e",
+            "border-width": 2.5,
+            "border-color": INK,
             width: "data(size)",
             height: "data(size)",
             label: "data(text)",
-            color: "#d8ffe6",
-            "font-family": "IBM Plex Mono, Consolas, monospace",
-            "font-size": 17,
+            color: INK,
+            "font-family": "Oswald, 'Arial Narrow', sans-serif",
+            "font-weight": 500,
+            "font-size": 26,
             "text-wrap": "wrap",
             "text-valign": "bottom",
-            "text-margin-y": 6,
-            "text-outline-color": "#050806",
+            "text-margin-y": 7,
+            "text-outline-color": PAPER,
             "text-outline-width": 3,
             opacity: "data(opacity)" as unknown as number,
           },
@@ -96,24 +101,24 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
           selector: "edge",
           style: {
             width: 2,
-            "line-color": "#2c4a38",
-            "target-arrow-color": "#2c4a38",
+            "line-color": "#8f8a7a",
+            "target-arrow-color": "#8f8a7a",
             "target-arrow-shape": "triangle",
             "curve-style": "bezier",
             "arrow-scale": 1.1,
           },
         },
         { selector: "edge[?or]", style: { "line-style": "dashed" } },
-        { selector: "edge.hot", style: { "line-color": "#ffb000", "target-arrow-color": "#ffb000", width: 4 } },
+        { selector: "edge.hot", style: { "line-color": "#b3261e", "target-arrow-color": "#b3261e", width: 4.5 } },
         { selector: "node.dim", style: { opacity: 0.25 } },
         { selector: "edge.dim", style: { opacity: 0.15 } },
-        { selector: "node.sel", style: { "border-color": "#ffffff", "border-width": 4 } },
+        { selector: "node.sel", style: { "border-color": INK, "border-width": 5 } },
         // Prediction that only holds in what-if / from silence: dashed outline = lower confidence.
-        { selector: "node.inferred", style: { "border-style": "dashed", "border-color": "#ffffff", "border-width": 3 } },
+        { selector: "node.inferred", style: { "border-style": "dashed", "border-color": INK, "border-width": 3.5 } },
         { selector: "node.broken", style: {
-            "background-image": HATCH, "background-fit": "cover", "border-color": "#ffb000", "border-width": 3 } },
+            "background-image": HATCH, "background-fit": "cover", "border-color": INK, "border-width": 3 } },
         // Old report (confidence < 0.4): faded and dotted.
-        { selector: "node.stale", style: { "border-style": "dotted", "border-color": "#7a8a80", "border-width": 3 } },
+        { selector: "node.stale", style: { "border-style": "dotted", "border-color": "#7a7466", "border-width": 3 } },
       ],
     });
     c.on("tap", "node", (e) => onSelectRef.current(e.target.id()));
@@ -125,11 +130,19 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
     c.on("tap", (e) => { if (e.target === c) onSelectRef.current(null); });
     cy.current = c;
     // Refit whenever the box changes size (first layout pass, window resize, panel changes).
-    const refit = () => { c.resize(); c.fit(undefined, 60); };
+    const el = box.current;
+    const refit = () => {
+      if (!el.clientWidth || !el.clientHeight) return; // not laid out yet: the observer will call again
+      c.resize();
+      c.fit(undefined, 50);
+    };
     const ro = new ResizeObserver(refit);
-    ro.observe(box.current);
-    const raf = requestAnimationFrame(refit); // belt and braces: a slow first layout once left it blank
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); c.destroy(); };
+    ro.observe(el);
+    // Belt and braces for slow first layouts and late web fonts.
+    const raf = requestAnimationFrame(refit);
+    const late = setTimeout(refit, 400);
+    document.fonts?.ready.then(refit);
+    return () => { cancelAnimationFrame(raf); clearTimeout(late); ro.disconnect(); c.destroy(); };
   }, [view.scenario]);
 
   // Restyle on every data/lens change (cheap: 13 nodes).
@@ -160,14 +173,14 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
         const el = c.getElementById(n.id);
         const p = predictions[n.id];
         const conf = state[n.id]?.confidence ?? 1;
-        let size = 40;
+        let size = 50;
         let label = n.name;
         const stale = conf < 0.4;
 
         if (lens === "risk") {
           const s = spof.find((x) => x.nodeId === n.id);
           const k = (s?.dependentCriticalCount ?? 0) / spofMax;
-          size = 30 + k * 50;
+          size = 36 + k * 60;
           if (s && s.dependentCriticalCount > 0) label += `\n▲ ${s.dependentCriticalCount} rely on this`;
         } else if (lens === "restore" && restoreRank.has(n.id)) {
           label += `\nFIX #${restoreRank.get(n.id)! + 1}`;
