@@ -75,7 +75,7 @@ export function Crest({ size = 54 }: { size?: number }) {
 // ---------- Report form (Form CD-1) ----------
 
 /** Timings, exported so tests can switch the stamp delay off. */
-export const TIMING = { stampMs: 700 };
+export const TIMING = { stampMs: 700, ghostTapMs: 500 };
 
 export interface FormContext {
   /** Report number this filing will get, e.g. 42 */

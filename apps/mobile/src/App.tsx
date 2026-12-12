@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { activeEvents, checkRequests, computeCascade, corroborate, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
-import { Crest, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
+import { Crest, ReportSheet, ServiceRow, TIMING, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
 import { CorroBadge, GoThere, TaskStrip, type GoTarget } from "./ui/intel";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
@@ -306,6 +306,20 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   }
 
   const titlePress = useLongPress(() => setMenu(true));
+
+  // Android fires the tap that closes a pop-up again on whatever is underneath ("ghost tap").
+  // Ignore taps on services for a moment after any pop-up closes.
+  const overlayOpen = !!(selected || menu || details || log || goTo || showSettings);
+  const overlayClosedAt = useRef(0);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !overlayOpen) overlayClosedAt.current = Date.now();
+    wasOpen.current = overlayOpen;
+  }, [overlayOpen]);
+  const tapService = (id: NodeId) => {
+    if (Date.now() - overlayClosedAt.current < TIMING.ghostTapMs) return;
+    setSelected(id);
+  };
   const me = store.identity.deviceId;
   // only reports since the last demo reset count as new
   const newCount = activeEvents(store.events).filter(
@@ -377,7 +391,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
                 <section key={g.title} className="group">
                   <h2>{g.title}</h2>
                   {nodes.map((n) => (
-                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} corro={corro[n.id]} unverified={unverifiedRoot(n.id)} deviceName={nameOfDevice} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
+                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} corro={corro[n.id]} unverified={unverifiedRoot(n.id)} deviceName={nameOfDevice} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => tapService(n.id)} />
                   ))}
                 </section>
               );
