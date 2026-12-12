@@ -1,7 +1,7 @@
 # Domino: see what fails next, with no internet
 
 > **Entered for:** Main challenge (NCSC CP6, resilience across a "system of systems"), Going Dark, Intelligence Evolved, No Time to Lie, and Most On-Theme _(multi-track entry to be confirmed with the organisers)_.
-> **Links:** repo `main` branch · pitch site `docs/site/index.html` · demo video: _[add link at checkpoint D]_
+> **Links:** repo `main` branch · pitch site `demo/index.html` (live at https://mideyy7.github.io/domino-pitch/) · demo video: _[add link at checkpoint D]_
 
 ## The problem
 
