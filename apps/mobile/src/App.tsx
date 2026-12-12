@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { computeCascade, deriveState, type DominoEvent, type NodeId, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
+import { computeCascade, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
 import { Crest, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
@@ -31,7 +31,13 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
   const [menu, setMenu] = useState(false);
-  const [details, setDetails] = useState<{ nodeId: NodeId; status: "working" | "struggling" | "failed"; number: number; eventId: string } | null>(null);
+  const [details, setDetails] = useState<{
+    nodeId: NodeId;
+    status: "working" | "struggling" | "failed";
+    number: number;
+    eventId: string;
+    prev: NodeState;
+  } | null>(null);
   const [log, setLog] = useState<{ onlyNode?: NodeId } | null>(null);
   /** Reports from other devices since the log was last opened. */
   const [seenAt, setSeenAt] = useState(Date.now());
@@ -207,27 +213,36 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     };
   }
 
+  /**
+   * The report is filed the moment a status is tapped (nothing is lost if the user stops there).
+   * For Problems / Not working the details form then opens by itself; when it closes, the
+   * dominoes fall and the receipt banner shows. OK reports need no details.
+   */
   function file(nodeId: NodeId, status: "working" | "struggling" | "failed") {
     const prev = states[nodeId];
     const number = nextNumber();
     const ev = store.append({ kind: "report", nodeId, status });
     setSelected(null);
-    if (status === "failed") playRipple(nodeId, [ev.id]);
-    showBanner(
-      `Report No. ${String(number).padStart(4, "0")} filed. ${afterReport(nodeId, status)}`,
-      () => undoTo(nodeId, prev),
-      () => setDetails({ nodeId, status, number, eventId: ev.id }),
-    );
+    const receipt = () =>
+      showBanner(`Report No. ${String(number).padStart(4, "0")} filed. ${afterReport(nodeId, status)}`, () => undoTo(nodeId, prev));
+    if (status === "working") return receipt();
+    setDetails({ nodeId, status, number, eventId: ev.id, prev });
   }
 
-  /** Details never edit the log: they add a fuller copy of the same report. */
-  function saveDetails(d: DetailsInput) {
+  /** Close the details form (saved or skipped), then play the ripple and show the receipt. */
+  function finishDetails(d?: DetailsInput) {
     if (!details) return;
-    if (d.note || d.backupRunning !== undefined || d.details || d.photo)
-      store.append({ kind: "report", nodeId: details.nodeId, status: details.status, detailsFor: details.eventId, ...d });
+    const { nodeId, status, number, eventId, prev } = details;
+    const ids = [eventId];
+    const hasAny = d && (d.note || d.backupRunning !== undefined || d.details || d.photo);
+    // Details never edit the log: they add a fuller copy of the same report.
+    if (hasAny) ids.push(store.append({ kind: "report", nodeId, status, detailsFor: eventId, ...d }).id);
     setDetails(null);
-    setBanner(null);
-    pushToast("Details added to the report");
+    if (status === "failed") playRipple(nodeId, ids);
+    showBanner(
+      `Report No. ${String(number).padStart(4, "0")} filed${hasAny ? " with details" : ""}. ${afterReport(nodeId, status)}`,
+      () => undoTo(nodeId, prev),
+    );
   }
 
   function restore(nodeId: NodeId) {
@@ -391,7 +406,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       )}
 
       {details && (
-        <DetailsSheet node={nodeById.get(details.nodeId)!} number={details.number} onSave={saveDetails} onClose={() => setDetails(null)} />
+        <DetailsSheet node={nodeById.get(details.nodeId)!} number={details.number} status={details.status} onSave={finishDetails} onClose={() => finishDetails()} />
       )}
 
       {showSettings && <SettingsSheet rt={rt} onClose={() => { setShowSettings(false); rerender(); }} />}

@@ -45,6 +45,11 @@ describe("field app (lay user)", () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-substation-north"));
     fireEvent.click(screen.getByRole("button", { name: "Not working" }));
+    // the details form opens by itself, already filed; the ripple waits until it closes
+    expect(rt.store.events.find((e) => e.kind === "report")).toMatchObject({ nodeId: "substation-north", status: "failed" });
+    expect(screen.getByRole("dialog", { name: "Add details" }).textContent).toContain("Filed: Not working");
+    expect(screen.getByTestId("tile-substation-north").className).not.toContain("topple");
+    fireEvent.click(screen.getByRole("button", { name: "Skip, I'm done" }));
 
     // domino ripple: the knock-on services have not fallen yet...
     expect(label("water-pump")).toBe("Water Pumping Station: OK");
@@ -75,6 +80,7 @@ describe("field app (lay user)", () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip, I'm done" }));
     expect(label("hospital")).toBe("City Hospital: Problems");
     const before = rt.store.events.length;
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -124,9 +130,9 @@ describe("field app (lay user)", () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
-    expect(screen.getByTestId("banner").textContent).toContain("Report No. 0001 filed");
+    expect(screen.getByRole("dialog", { name: "Add details" })).toBeTruthy(); // opens by itself
     const original = rt.store.events.find((e) => e.kind === "report")!;
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+
     fireEvent.click(screen.getByRole("button", { name: "I can see it myself" }));
     // two quick taps in the same tick must both stick
     act(() => {
@@ -153,18 +159,22 @@ describe("field app (lay user)", () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Skip, I'm done" }));
+    expect(screen.getByTestId("banner").textContent).toContain("Report No. 0001 filed.");
+    // filing again and saving with nothing chosen also adds nothing
+    fireEvent.click(screen.getByTestId("tile-hospital"));
+    fireEvent.click(screen.getByRole("button", { name: "Problems" }));
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
-    expect(rt.store.events.filter((e) => e.kind === "report").length).toBe(1);
+    expect(rt.store.events.filter((e) => e.kind === "report").length).toBe(2); // two filings, no detail copies
+    expect(rt.store.events.some((e) => e.kind === "report" && e.detailsFor)).toBe(false);
   });
 
   it("reports log: one card per report with details folded in, and how each one arrived", async () => {
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-hospital"));
     fireEvent.click(screen.getByRole("button", { name: "Problems" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add details" }));
+
     fireEvent.click(screen.getByRole("button", { name: "Fire or smoke" }));
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
     act(() => {

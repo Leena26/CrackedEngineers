@@ -47,6 +47,8 @@ function Choice<T extends string>(props: { options: Record<T, string>; value?: T
 export function DetailsSheet(props: {
   node: ServiceNode;
   number: number;
+  /** The status already filed, shown so the user knows the report is safe. */
+  status?: "working" | "struggling" | "failed";
   /** Injected for tests; defaults to the device camera / GPS. */
   capture?: { photo: () => Promise<string | null>; locate: () => Promise<Fix | null> };
   onSave: (d: DetailsInput) => void;
@@ -102,14 +104,17 @@ export function DetailsSheet(props: {
     <div className="sheet-backdrop" onClick={props.onClose}>
       <div className="sheet form details" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add details">
         <div className="form-strip">
-          <span>Form CD-1 · Extra details</span>
+          <span>Form CD-1 · Report filed ✓</span>
           <span>No. {String(props.number).padStart(4, "0")}</span>
         </div>
         <div className="sheet-head">
           <span className="sheet-icon"><SectorIcon sector={node.sector} size={30} /></span>
           <div className="sheet-titles">
-            <div className="sheet-title">{node.name}</div>
-            <div className="form-typed">Everything here is optional. Add what you can, skip the rest.</div>
+            <div className="sheet-title">
+              {node.name}
+              {props.status && <span className={`filed-chip st-${props.status}`}>Filed: {STATUS_WORD[props.status]}</span>}
+            </div>
+            <div className="form-typed">Your report is already sent. Can you tell us more? Everything here is optional.</div>
           </div>
           <button className="btn-close" onClick={props.onClose} aria-label="Close">✕</button>
         </div>
@@ -197,7 +202,7 @@ export function DetailsSheet(props: {
         </div>
 
         <div className="details-foot">
-          <button className="btn-text" onClick={props.onClose}>Skip</button>
+          <button className="big plain skip-details" onClick={props.onClose}>Skip, I'm done</button>
           <button className="big ok save-details" onClick={save}>Save details</button>
         </div>
       </div>
