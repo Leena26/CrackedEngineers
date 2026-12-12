@@ -19,7 +19,9 @@ interface Props {
   onSelect: (id: NodeId | null) => void;
 }
 
-const SCALE = 1; // scenario positions are 0..1000; cytoscape fits them to the box
+// Scenario positions are 0..1000 square; the box is wide, so stretch x to use the space.
+const SCALE_X = 1.8;
+const SCALE_Y = 1;
 
 export function Graph({ view, lens, selected, onSelect }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -36,7 +38,7 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
       elements.push({
         group: "nodes",
         data: { id: n.id, label: n.name },
-        position: { x: n.position.x * SCALE, y: n.position.y * SCALE },
+        position: { x: n.position.x * SCALE_X, y: n.position.y * SCALE_Y },
       });
       n.dependsOn.forEach((g, gi) =>
         g.anyOf.forEach((src) =>
@@ -69,7 +71,7 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
             label: "data(text)",
             color: "#d8ffe6",
             "font-family": "IBM Plex Mono, Consolas, monospace",
-            "font-size": 13,
+            "font-size": 17,
             "text-wrap": "wrap",
             "text-valign": "bottom",
             "text-margin-y": 6,
@@ -99,9 +101,10 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
     c.on("tap", "node", (e) => onSelectRef.current(e.target.id()));
     c.on("tap", (e) => { if (e.target === c) onSelectRef.current(null); });
     cy.current = c;
-    const fit = () => c.fit(undefined, 40);
-    window.addEventListener("resize", fit);
-    return () => { window.removeEventListener("resize", fit); c.destroy(); };
+    // Refit whenever the box changes size (first layout pass, window resize, panel changes).
+    const ro = new ResizeObserver(() => { c.resize(); c.fit(undefined, 60); });
+    ro.observe(box.current);
+    return () => { ro.disconnect(); c.destroy(); };
   }, [view.scenario]);
 
   // Restyle on every data/lens change (cheap: 13 nodes).
@@ -132,13 +135,13 @@ export function Graph({ view, lens, selected, onSelect }: Props) {
         const el = c.getElementById(n.id);
         const p = predictions[n.id];
         const conf = state[n.id]?.confidence ?? 1;
-        let size = 34;
+        let size = 40;
         let label = n.name;
 
         if (lens === "risk") {
           const s = spof.find((x) => x.nodeId === n.id);
           const k = (s?.dependentCriticalCount ?? 0) / spofMax;
-          size = 26 + k * 46;
+          size = 30 + k * 50;
           if (s && s.dependentCriticalCount > 0) label += `\n▲ ${s.dependentCriticalCount} rely on this`;
         } else if (lens === "restore" && restoreRank.has(n.id)) {
           label += `\nFIX #${restoreRank.get(n.id)! + 1}`;
