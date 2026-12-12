@@ -323,7 +323,11 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const me = store.identity.deviceId;
   // only reports since the last demo reset count as new
   const newCount = activeEvents(store.events).filter(
-    (e) => (e.kind === "report" || e.kind === "restored") && e.deviceId !== me && (store.received.get(e.id)?.at ?? 0) > seenAt,
+    // a "details" copy belongs to the report it adds to, so it is not a new report
+    (e) =>
+      (e.kind === "restored" || (e.kind === "report" && !e.detailsFor)) &&
+      e.deviceId !== me &&
+      (store.received.get(e.id)?.at ?? 0) > seenAt,
   ).length;
 
   // ---- one-sentence connection status ----
