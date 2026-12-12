@@ -80,10 +80,30 @@ export function confidenceFor(ageMs: number): number {
   return 1 - ((ageMs - DECAY_FULL_MS) / (DECAY_FLOOR_MS - DECAY_FULL_MS)) * (1 - DECAY_FLOOR);
 }
 
-/** Latest report/restored per node by (ts, id) wins; unreported nodes are working, confidence 1. */
+/** Every node that (directly or through others) depends on `id`, ignoring AND/OR. */
+function downstreamOf(scenario: Scenario, id: NodeId): Set<NodeId> {
+  const out = new Set<NodeId>();
+  const queue = [id];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    for (const n of scenario.nodes) {
+      if (out.has(n.id) || n.id === id) continue;
+      if (n.dependsOn.some((g) => g.anyOf.includes(cur))) { out.add(n.id); queue.push(n.id); }
+    }
+  }
+  return out;
+}
+
+/**
+ * Latest report/restored per node by (ts, id) wins; unreported nodes are working, confidence 1.
+ * A `restored` on X also clears OLDER downstream "failed" / "on backup" reports: their supply is back,
+ * so they go back to whatever the cascade derives (still failed if another supply is down).
+ * Any report filed after the restore still wins.
+ */
 export function deriveState(scenario: Scenario, events: DominoEvent[], now: number): Record<NodeId, NodeState> {
   const state: Record<NodeId, NodeState> = {};
   for (const n of scenario.nodes) state[n.id] = { status: "working", confidence: 1 };
+  const downstream = new Map<NodeId, Set<NodeId>>();
   for (const e of activeEvents(events)) {
     if (!(e.kind === "report" || e.kind === "restored") || !state[e.nodeId]) continue;
     const s: NodeState = {
@@ -94,6 +114,16 @@ export function deriveState(scenario: Scenario, events: DominoEvent[], now: numb
     };
     if (e.kind === "report" && e.backupRunning) s.backupRunning = true;
     state[e.nodeId] = s;
+
+    if (e.kind === "restored") {
+      if (!downstream.has(e.nodeId)) downstream.set(e.nodeId, downstreamOf(scenario, e.nodeId));
+      for (const d of downstream.get(e.nodeId)!) {
+        const ds = state[d];
+        if ((ds.status === "failed" || ds.backupRunning) && (ds.reportedAt ?? -Infinity) <= e.ts) {
+          state[d] = { status: "working", reportedAt: e.ts, byDevice: e.deviceId, confidence: confidenceFor(now - e.ts) };
+        }
+      }
+    }
   }
   return state;
 }
@@ -221,12 +251,12 @@ export function withRestored(state: Record<NodeId, NodeState>, nodeId: NodeId, n
 export function stateAfterRepair(
   scenario: Scenario, state: Record<NodeId, NodeState>, nodeId: NodeId, now: number,
 ): Record<NodeId, NodeState> {
+  // Same rule as a real `restored` event in deriveState, so "Fix this first" promises what a repair delivers.
   const out = withRestored(state, nodeId, now);
-  const downstream = new Set(singlePointsOfFailure(scenario).find((s) => s.nodeId === nodeId)?.dependents ?? []);
-  for (const id of downstream) {
-    if (out[id]?.backupRunning) {
-      const { backupRunning: _drop, ...rest } = out[id];
-      out[id] = rest;
+  for (const id of downstreamOf(scenario, nodeId)) {
+    const s = out[id];
+    if (s && (s.status === "failed" || s.backupRunning) && (s.reportedAt ?? -Infinity) <= now) {
+      out[id] = { status: "working", reportedAt: now, confidence: 1 };
     }
   }
   return out;
