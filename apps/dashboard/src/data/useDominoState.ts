@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  computeCascade, deriveState, inferSilence, restorationPlan, singlePointsOfFailure, stateAfterRepair,
-  type DominoEvent, type NodeId, type NodeState, type Prediction, type RestorationEntry, type Scenario,
+  applyLearning, computeCascade, deriveState, learnBuffers, inferSilence, restorationPlan, singlePointsOfFailure, stateAfterRepair,
+  type DominoEvent, type Learned, type NodeId, type NodeState, type Prediction, type RestorationEntry, type Scenario,
   type SilenceEntry, type SpofEntry,
 } from "@domino/engine";
 import { manchester } from "@domino/scenario";
@@ -18,6 +18,8 @@ export interface DominoSnapshot {
   silence: SilenceEntry[];
   /** Predictions if the top restoration item were repaired now (before/after view). */
   predictionsAfterFix: Record<NodeId, Prediction>;
+  /** Backup times learned from the field (live only); `scenario` already uses them. */
+  learned?: Record<NodeId, Learned>;
 }
 
 export type DominoView = DominoSnapshot & {
@@ -56,8 +58,13 @@ export function useDominoState(): DominoView {
   };
 }
 
-/** Run the shared engine over the event log. ~13 nodes, so recomputing every second is cheap. */
-export function analyse(scenario: Scenario, events: DominoEvent[], now: number, spof: SpofEntry[]): DominoSnapshot {
+/**
+ * Run the shared engine over the event log. ~13 nodes, so recomputing every second is cheap.
+ * Predictions use backup times learned from the field (same as the tablets).
+ */
+export function analyse(baseScenario: Scenario, events: DominoEvent[], now: number, spof: SpofEntry[]): DominoSnapshot {
+  const learned = learnBuffers(baseScenario, events, now);
+  const scenario = applyLearning(baseScenario, learned);
   const state = deriveState(scenario, events, now);
   const predictions = computeCascade(scenario, state, now);
   const restoration = restorationPlan(scenario, state, now);
@@ -66,7 +73,7 @@ export function analyse(scenario: Scenario, events: DominoEvent[], now: number, 
   const predictionsAfterFix = top
     ? computeCascade(scenario, stateAfterRepair(scenario, state, top.nodeId, now), now)
     : predictions;
-  return { scenario, events, state, predictions, spof, restoration, silence, predictionsAfterFix };
+  return { scenario, events, state, predictions, spof, restoration, silence, predictionsAfterFix, learned };
 }
 
 function useClock() {

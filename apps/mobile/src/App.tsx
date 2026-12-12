@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activeEvents, checkRequests, computeCascade, corroborate, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
+import { activeEvents, applyLearning, checkRequests, computeCascade, corroborate, deriveState, learnBuffers, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
 import { Crest, ReportSheet, ServiceRow, TIMING, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
@@ -22,7 +22,7 @@ interface Toast {
  * Field app for a lay user: see the state of local services, report what you see.
  * Analysis (weak spots, repair ranking, what-if, metrics) lives on the web dashboard.
  */
-export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
+export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Scenario }) {
   const [, force] = useState(0);
   const rerender = useCallback(() => force((x) => x + 1), []);
   const [now, setNow] = useState(Date.now());
@@ -53,6 +53,32 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const seqRef = useRef(0);
 
   const store = rt.store;
+  /**
+   * Self-correcting predictions: backup times learned from what actually happened in the field
+   * (derived from the shared log, so every device learns the same). All predictions use the
+   * learned scenario.
+   */
+  const learned = useMemo(() => learnBuffers(baseScenario, store.events, now), [baseScenario, store.events, now]);
+  const learnedKey = Object.entries(learned).map(([id, l]) => `${id}=${l.learned}`).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scenario = useMemo(() => applyLearning(baseScenario, learned), [baseScenario, learnedKey]);
+  /** Lessons already announced; those present when the app opens are not toasted. */
+  const lessonsSeen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = Object.values(learned).flatMap((l) => l.observations.map((o) => o.reportId));
+    if (!lessonsSeen.current) {
+      lessonsSeen.current = new Set(ids);
+      return;
+    }
+    for (const [id, l] of Object.entries(learned)) {
+      const fresh = l.observations.some((o) => !lessonsSeen.current!.has(o.reportId));
+      if (fresh && l.learned !== l.prior) {
+        const name = baseScenario.nodes.find((n) => n.id === id)?.name ?? id;
+        pushToast(`Learned from the field: ${name} lasts ${fmtAbout(l.learned)}, not ${fmtAbout(l.prior).replace("about ", "")}. Predictions updated.`);
+      }
+    }
+    for (const i of ids) lessonsSeen.current.add(i);
+  }, [learned]);
   const nodeById = useMemo(() => new Map(scenario.nodes.map((n) => [n.id, n])), [scenario]);
 
   useEffect(() => {
@@ -110,7 +136,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const states = useMemo(() => deriveState(scenario, events, now), [scenario, events, now]);
   const preds = useMemo(() => computeCascade(scenario, states, now), [scenario, states, now]);
   /** Each report weighed as evidence: confirmed / unverified / disputed. */
-  const corro = useMemo(() => corroborate(scenario, events), [scenario, events]);
+  const corro = useMemo(() => corroborate(baseScenario, events), [baseScenario, events]);
   const requests = useMemo(() => checkRequests(events), [events]);
   const nameOfDevice = (id: string) => (id === store.identity.deviceId ? "You" : store.nameOf(id));
   /** Failures that rest on a single second-hand report: shown, but marked as unverified. */
@@ -391,7 +417,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
                 <section key={g.title} className="group">
                   <h2>{g.title}</h2>
                   {nodes.map((n) => (
-                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} corro={corro[n.id]} unverified={unverifiedRoot(n.id)} deviceName={nameOfDevice} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => tapService(n.id)} />
+                    <ServiceRow key={n.id} node={n} learned={learned[n.id]} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} corro={corro[n.id]} unverified={unverifiedRoot(n.id)} deviceName={nameOfDevice} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => tapService(n.id)} />
                   ))}
                 </section>
               );
@@ -405,6 +431,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       {selected && (
         <ReportSheet
           node={nodeById.get(selected)!}
+          learned={learned[selected]}
           state={states[selected]}
           pred={preds[selected]}
           now={now}

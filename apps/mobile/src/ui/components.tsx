@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { NodeState, Prediction, ServiceNode } from "@domino/engine";
-import { backupLine, backupQuestion, plainStatus, STATUS_WORD } from "./format";
+import { backupLine, backupQuestion, learnedTag, plainStatus, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
 import { CorroBadge, type GoTarget } from "./intel";
-import type { Corroboration } from "@domino/engine";
+import type { Corroboration, Learned } from "@domino/engine";
 
 
 // ---------- One service, one row ----------
@@ -18,6 +18,8 @@ export function ServiceRow(props: {
   rippleIndex?: number;
   nameOf: (id: string) => string;
   corro?: Corroboration;
+  /** Backup time corrected from what happened in the field, if any. */
+  learned?: Learned;
   /** This service's predicted failure rests on one unverified (second-hand) report. */
   unverified?: boolean;
   deviceName?: (id: string) => string;
@@ -40,6 +42,7 @@ export function ServiceRow(props: {
         {s.detail && <span className={`row-hint ${s.urgent ? "urgent" : ""}`}>{s.detail}</span>}
         {props.deviceName && <CorroBadge c={props.corro} nameOf={props.deviceName} />}
         {props.unverified && <span className="corro corro-warn">If the unverified report is true</span>}
+        {props.learned && props.learned.learned !== props.learned.prior && <span className="corro learned">{learnedTag(props.learned)}</span>}
       </span>
       <span className="row-status">
         <StatusGlyph tone={s.tone} />
@@ -98,6 +101,7 @@ const STAMP_TEXT: Record<Status3, string> = { working: "OK", struggling: "Proble
 
 export function ReportSheet(props: {
   node: ServiceNode;
+  learned?: Learned;
   state: NodeState;
   pred: Prediction;
   now: number;
@@ -203,7 +207,7 @@ export function ReportSheet(props: {
               <div className="field-note">The national grid (outside this town)</div>
             )}
             {node.bufferMinutes > 0 && (
-              <div className="field-note">{backupLine(node.bufferLabel, node.bufferMinutes)}</div>
+              <div className="field-note">{backupLine(node.bufferLabel, node.bufferMinutes, props.learned)}</div>
             )}
           </div>
 
