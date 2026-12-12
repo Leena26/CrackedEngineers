@@ -1,8 +1,8 @@
 // The control room can direct collection: it sends a "please check" request into the
 // event log through the base station's normal /sync, like any other device.
-import { nextSeq, type DominoEvent, type NodeId } from "@domino/engine";
+import { CONTROL_ROOM, nextSeq, type DominoEvent, type NodeId } from "@domino/engine";
 
-export const CONTROL_ROOM_ID = "control-room";
+export const CONTROL_ROOM_ID = CONTROL_ROOM;
 const params = new URLSearchParams(location.search);
 
 export async function sendCheckRequest(events: readonly DominoEvent[], nodeId: NodeId, note?: string): Promise<boolean> {

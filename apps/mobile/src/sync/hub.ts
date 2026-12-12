@@ -1,4 +1,4 @@
-import { chunkEvents, missingFor, parseWire, versionVector, type DeviceId, type WireMsg } from "@domino/engine";
+import { chunkEvents, missingFor, parseWire, versionVector, type DeviceId, type VersionVector, type WireMsg } from "@domino/engine";
 import type { EventStore } from "../lib/store";
 
 /** Anything that can move strings between nearby devices (Nearby Connections, or a fake in tests). */
@@ -35,7 +35,11 @@ export function decodeEndpointName(raw: string): { name: string; deviceId?: stri
  */
 export class SyncHub {
   peers = new Map<string, PeerInfo>();
+  /** The latest vector each device told us in a hello: what it has (delivery receipts). */
+  peerVectors = new Map<DeviceId, VersionVector>();
   lastSyncAt?: number;
+  private ackTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private lastAckAt = new Map<string, number>();
   private listeners = new Set<() => void>();
   private timer?: ReturnType<typeof setInterval>;
   private unsub?: () => void;
@@ -44,7 +48,7 @@ export class SyncHub {
   constructor(
     private store: EventStore,
     private transport: MeshTransport,
-    private opts: { helloIntervalMs?: number; now?: () => number } = {},
+    private opts: { helloIntervalMs?: number; now?: () => number; ackDebounceMs?: number } = {},
   ) {
     transport.onPeerUp((peerId, raw) => {
       const { name, deviceId } = decodeEndpointName(raw);
@@ -77,6 +81,8 @@ export class SyncHub {
 
   async stop(): Promise<void> {
     this.running = false;
+    for (const t of this.ackTimers.values()) clearTimeout(t);
+    this.ackTimers.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.unsub?.();
@@ -89,6 +95,11 @@ export class SyncHub {
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** Vectors from peers' hellos, keyed by deviceId (for receivedBy). */
+  directVectors(): Record<DeviceId, VersionVector> {
+    return Object.fromEntries(this.peerVectors);
   }
 
   helloAll() {
@@ -128,6 +139,7 @@ export class SyncHub {
         peer.name = msg.deviceName;
       }
       this.store.learnName(msg.deviceId, msg.deviceName);
+      this.peerVectors.set(msg.deviceId, msg.vector);
       const missing = missingFor(this.store.events, msg.vector);
       if (missing.length) this.send(peerId, { type: "events", events: missing });
       this.lastSyncAt = this.now();
@@ -135,8 +147,25 @@ export class SyncHub {
       const added = this.store.mergeIn(msg.events, peer?.name ?? "nearby device");
       this.lastSyncAt = this.now();
       if (added.length) this.broadcast({ type: "events", events: added }, peerId); // relay
+      this.ack(peerId);
     }
     this.changed();
+  }
+
+  /**
+   * Delivery receipt: after merging a peer's events, tell it what we now have with a hello,
+   * so its "✓" appears within a second instead of at the next routine hello.
+   * At most one ack per peer per ackDebounceMs (default 500 ms); a burst gets one trailing ack.
+   */
+  private ack(peerId: string) {
+    if (this.ackTimers.has(peerId)) return;
+    const gap = this.opts.ackDebounceMs ?? 500;
+    const wait = Math.max(0, (this.lastAckAt.get(peerId) ?? -Infinity) + gap - Date.now());
+    this.ackTimers.set(peerId, setTimeout(() => {
+      this.ackTimers.delete(peerId);
+      this.lastAckAt.set(peerId, Date.now());
+      if (this.peers.has(peerId)) this.sendHello(peerId);
+    }, wait));
   }
 
   private changed() {

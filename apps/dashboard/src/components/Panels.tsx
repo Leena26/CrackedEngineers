@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { checkRequests, corroborate, type Corroboration } from "@domino/engine";
+import { buildSitrep, checkRequests, corroborate, type Corroboration } from "@domino/engine";
 import { CONTROL_ROOM_ID, sendCheckRequest } from "../data/send";
 import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, countdown, nameOf } from "../format";
-import { buildReports, GRADE } from "../data/reports";
+import { buildReports, GRADE, reachedText } from "../data/reports";
 import { STATUS_COLOR } from "./Graph";
 
 type P = { view: DominoView };
@@ -242,6 +242,7 @@ export function LatestReports({ view }: P) {
               {e.backupRunning ? <span className="muted"> · on backup</span> : null}
               {g && <span className={`grade ${g.cls}`}>{g.label}</span>}
               <i>{who}{hazards ? ` · ${hazards}` : e.note ? ` · “${e.note}”` : ""}</i>
+              {(() => { const t = reachedText(e.id, view.events, view.now); return t ? <i className="reached">✓ {t}</i> : null; })()}
             </li>
           );
         })}
@@ -256,10 +257,12 @@ export function LatestReports({ view }: P) {
  */
 export function StagesStrip({ view }: P) {
   const [lit, setLit] = useState(-1);
-  const sig = `${view.events.length}:${view.events[view.events.length - 1]?.id ?? ""}`;
+  // Heartbeats are not new information: only reports, fixes, requests and resets run the cycle.
+  const news = view.events.filter((e) => e.kind !== "heartbeat");
+  const sig = `${news.length}:${news[news.length - 1]?.id ?? ""}`;
   const first = useRef(true);
   useEffect(() => {
-    if (first.current && view.events.length === 0) return;
+    if (first.current && news.length === 0) return;
     first.current = false;
     const timers = [0, 1, 2, 3, 4].map((i) => setTimeout(() => setLit(i), i * 350));
     timers.push(setTimeout(() => setLit(-1), 5 * 350 + 1800));
@@ -383,5 +386,32 @@ export function ChecksPanel({ view }: P) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** SITREP: the same plain-English situation report every device builds from the same log. Copy or print. */
+export function SitrepModal({ view, onClose }: P & { onClose: () => void }) {
+  const s = buildSitrep(view.scenario, view.events, view.now);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <section className="panel sitrep-modal" role="dialog" aria-label="Situation report" onClick={(e) => e.stopPropagation()}>
+        <h2>Situation report</h2>
+        <pre className="sitrep-text">{s.text}</pre>
+        <div className="sitrep-actions">
+          <button onClick={async () => { try { await navigator.clipboard.writeText(s.text); setCopied(true); } catch { /* text is selectable */ } }}>
+            {copied ? "Copied ✓" : "Copy"}
+          </button>
+          <button onClick={() => window.print()}>Print</button>
+          <button onClick={onClose}>Close</button>
+        </div>
+        <p className="muted">Built from the shared log: every tablet shows the same text.</p>
+      </section>
+    </div>
   );
 }

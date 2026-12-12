@@ -6,7 +6,7 @@ import type { NodeId } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, countdown, nameOf } from "../format";
-import { buildReports, detailLines, GRADE, latestReport } from "../data/reports";
+import { buildReports, detailLines, GRADE, latestReport, reachedText } from "../data/reports";
 
 // Same palette as the tablet app: olive / ochre / signal red / grey.
 export const STATUS_COLOR: Record<string, string> = {
@@ -255,6 +255,7 @@ function HoverCard({ view, id, x, y, deviceNames, broken }: {
           {g && <div><span className={`grade ${g.cls}`}>{g.label}</span></div>}
           {s.note && <div>“{s.note}”</div>}
           {detailLines(r?.details).map((l) => <div key={l} className="detail">{l}</div>)}
+          {r && (() => { const t = reachedText(r.id, view.events, view.now); return t ? <div className="detail">✓ {t}</div> : null; })()}
           {r?.photo && <img className="hover-photo" src={r.photo} alt="Photo from the field" />}
           <div className={pct < 40 ? "warn" : ""}>Confidence {pct}%{pct < 40 ? " · old report, check again" : ""}</div>
         </>

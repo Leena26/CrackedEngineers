@@ -396,3 +396,19 @@ input { font: inherit; }
   .ask-btn { order: 5; width: 100%; font-size: 13px; padding: 7px; }
   .go-dist { font-size: 44px; }
 }
+
+/* ---- delivery receipts ---- */
+.receipt { font-family: var(--type); font-size: 15px; }
+.receipt .got { color: var(--ok); font-weight: 700; }
+.receipt .wait { color: var(--ink-soft); }
+.receipt.muted { color: var(--ink-soft); }
+.banner .receipt, .banner .receipt .got, .banner .receipt .wait, .banner .receipt.muted { color: inherit; }
+.banner .receipt .wait { opacity: 0.75; }
+.log-reached { margin: 2px 0 4px; }
+
+/* ---- SITREP ---- */
+.sitrep-btn { border: 2px solid var(--ink); font-family: var(--head); font-weight: 700; letter-spacing: 2px; background: var(--card); color: var(--ink); }
+.sitrep-sheet { max-width: 760px; width: calc(100% - 32px); }
+.sitrep-text { margin: 16px 0; white-space: pre-wrap; font-family: var(--type); font-size: 17px; line-height: 1.5; color: var(--ink); user-select: text; -webkit-user-select: text; }
+.sitrep-actions { display: flex; gap: 12px; }
+.sitrep-actions .big { flex: 1; }

@@ -235,3 +235,26 @@ body {
 .ba-sum .good { color: var(--ok); background: var(--ok-bg); }
 .ba-sum .arrow { font-family: var(--head); font-size: 28px; font-weight: 700; }
 .ba-sum p { flex-basis: 100%; margin: 0; text-align: center; font-family: var(--type); font-size: 13px; color: var(--ink-soft); }
+
+/* ---- delivery receipts ---- */
+.feed i.reached { color: var(--ok); }
+
+/* ---- SITREP ---- */
+.badge.sitrep { cursor: pointer; background: var(--paper); color: var(--ink); border-color: var(--paper); font-weight: 700; letter-spacing: 2px; }
+.badge.sitrep::before { display: none; }
+.badge.sitrep:hover { background: #fff; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(28, 42, 68, 0.55); }
+.sitrep-modal { width: min(820px, calc(100% - 48px)); max-height: calc(100% - 48px); overflow: auto; }
+.sitrep-text { margin: 4px 0 14px; white-space: pre-wrap; font-family: var(--type); font-size: 18px; line-height: 1.55; color: var(--ink); }
+.sitrep-actions { display: flex; gap: 10px; margin-bottom: 8px; }
+.sitrep-actions button { flex: 1; padding: 10px; border: 2px solid var(--ink); background: var(--card); color: var(--ink); cursor: pointer;
+  font-family: var(--head); font-weight: 700; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; box-shadow: 3px 3px 0 var(--ink); }
+.sitrep-actions button:first-child { background: var(--ink); color: var(--paper); }
+
+@media print {
+  body * { visibility: hidden !important; }
+  .sitrep-modal, .sitrep-modal * { visibility: visible !important; }
+  .modal-backdrop { position: static; background: none; }
+  .sitrep-modal { position: absolute; left: 0; top: 0; width: 100%; max-height: none; border: none; box-shadow: none; }
+  .sitrep-actions, .sitrep-modal .muted { display: none !important; }
+}

@@ -4,9 +4,14 @@ import {
   compassPoint,
   distanceM,
   fmtDistance,
+  CONTROL_ROOM,
+  knownDevices,
+  receivedBy,
   type CheckRequest,
   type Corroboration,
   type DeviceId,
+  type DominoEvent,
+  type VersionVector,
   type LatLng,
   type ServiceNode,
 } from "@domino/engine";
@@ -192,5 +197,46 @@ export function GoThere(props: { target: GoTarget; onClose: () => void; fix?: { 
         </div>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- delivery receipts
+
+export interface ReceiptCtx {
+  events: readonly DominoEvent[];
+  /** Vectors this device holds directly: peers' hellos and the base station's reply. */
+  direct: Record<DeviceId, VersionVector>;
+  me: DeviceId;
+  now: number;
+  nameOf: (id: DeviceId) => string;
+  /** A control room address is set, so the control room is expected to receive reports. */
+  controlRoom: boolean;
+}
+
+/** Who has this event and who is still waiting: "✓ Phone 1 · ✓ Control room · ⏳ Tablet 2". */
+export function receiptParts(ev: DominoEvent, ctx: ReceiptCtx): { id: DeviceId; name: string; got: boolean }[] {
+  const got = new Set(receivedBy(ev, ctx.events, ctx.direct));
+  const expected = knownDevices(ctx.events, ctx.now, { includeControlRoom: ctx.controlRoom || got.has(CONTROL_ROOM) });
+  const ids = [...new Set([...got, ...expected])].filter((id) => id !== ev.deviceId && id !== ctx.me);
+  const name = (id: DeviceId) => (id === CONTROL_ROOM ? "Control room" : ctx.nameOf(id).split(",")[0]);
+  // received first, then waiting; the control room last in each group
+  const order = (id: DeviceId) => (got.has(id) ? 0 : 2) + (id === CONTROL_ROOM ? 1 : 0);
+  return ids.map((id) => ({ id, name: name(id), got: got.has(id) }))
+    .sort((a, b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name));
+}
+
+export function Receipt({ ev, ctx, prefix }: { ev: DominoEvent; ctx: ReceiptCtx; prefix?: string }) {
+  const parts = receiptParts(ev, ctx);
+  if (!parts.length) {
+    if (ev.deviceId !== ctx.me) return null;
+    return <span className="receipt muted" data-testid="receipt">Saved on this device · will send when someone is nearby</span>;
+  }
+  return (
+    <span className="receipt" data-testid="receipt">
+      {prefix}
+      {parts.map((p, i) => (
+        <span key={p.id} className={p.got ? "got" : "wait"}>{i ? " · " : ""}{p.got ? "✓" : "⏳"} {p.name}</span>
+      ))}
+    </span>
   );
 }
