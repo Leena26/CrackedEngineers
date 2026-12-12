@@ -358,13 +358,15 @@ Otherwise this time is for **bug fixes only**. Nothing new merges after 17:00.
 
 ## 7. Demo script (3 minutes), rehearsed at Gate 4
 
+> Updated to match what is built. Same script as `docs/pitch.md` §5. The tablet says **Not working** (not "Failed"). Weak spots, Fix This First and what-if are on the **dashboard**, not the tablet.
+
 1. **(15s)** "When the power goes, everything else falls like dominoes. Planners can't see what fails next, especially once the phones die."
-2. **(15s)** Dashboard: a healthy Manchester (fictional). Point out the "No internet in use" banner.
-3. **(15s)** Turn on airplane mode on the tablet, on camera. Status bar: `Offline · 1 nearby`.
-4. **(45s)** Tap Substation North, then Failed. Countdowns appear: water now, mast in 4 h, hospital later. The weak-spot warning: *"3 critical services rely on this one substation."* What-if: break the Telephone Exchange too.
-5. **(30s)** The phone shows the "Received from Tablet 1" toast. The dashboard turns red/amber at the same time. No internet.
-6. **(30s)** Restoration planner: "Fix Substation North first, it saves N services" (read the real number off the screen). Toggle before/after. *(If built: turn off the phone and show Silence as Signal.)*
-7. **(30s)** Close: the four intelligence stages on screen (collect, process, analyse, disseminate). "Civil defence for the 2020s: what survives when the lights go out." The scenario is illustrative, and users can enter their own services.
+2. **(15s)** Dashboard: a healthy Manchester (fictional). Point out the **"No internet in use · LAN only"** banner.
+3. **(15s)** Turn on airplane mode on the tablet, on camera.
+4. **(45s)** Tablet: tap Substation North, then **Not working**. The **REPORTED** stamp lands on Form CD-1. The details form opens (it follows METHANE): take a **photo**, add the **GPS** fix, answer "How do you know?" with *I can see it myself* (source grading). Close it and the **domino ripple** runs. The tablet shows what may stop next and when.
+5. **(30s)** The second device shows the "Tablet 1 reported…" toast and the same ripple. The dashboard turns red/amber at the same time. No internet.
+6. **(45s)** Dashboard: Four-Minute Warning countdowns. **Single Points of Failure** (read how many services rely on Substation North). **Fix This First**: "it saves N services" (read the real number off the screen), and toggle before/after. **What-if**: break the Telephone Exchange too. *(If time: turn off the second device and show Silence as Signal.)*
+7. **(15s)** Close: the four intelligence stages (collect with METHANE, process with source grading, analyse, disseminate). "Civil defence for the 2020s: what survives when the lights go out." The scenario is illustrative. It is built for council staff, utility crews and volunteer responders. Opening it to residents is future work, because unverified reports could trigger false cascades.
 
 ---
 
