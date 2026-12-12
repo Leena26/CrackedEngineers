@@ -203,7 +203,7 @@ describe("field app (lay user)", () => {
     expect(phone).toContain("Second-hand");
     expect(phone).toContain("Hurt: Yes");
     const mine = log.querySelector(".log-card:not([data-testid='log-ph:2'])")!.textContent!;
-    expect(mine).toContain("Filed on this tablet");
+    expect(mine).toContain("Filed on this device");
     expect(mine).toContain("Fire or smoke");
     fireEvent.click(screen.getByRole("button", { name: /^From others/ }));
     expect(log.querySelectorAll(".log-card").length).toBe(1);
