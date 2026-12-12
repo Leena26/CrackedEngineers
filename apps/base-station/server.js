@@ -11,7 +11,7 @@ import { WebSocketServer } from "ws";
 const PORT = Number(process.env.PORT ?? 8080);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(here, "../dashboard/dist");
-const LOG_FILE = path.join(here, "events.json");
+const LOG_FILE = process.env.EVENTS_FILE ?? path.join(here, "events.json"); // tests point this elsewhere
 
 let events = fs.existsSync(LOG_FILE) ? JSON.parse(fs.readFileSync(LOG_FILE, "utf8")) : [];
 
