@@ -14,6 +14,7 @@ import { memoryKV } from "../../mobile/src/lib/kv";
 import { EventStore } from "../../mobile/src/lib/store";
 import { SyncHub, type MeshTransport } from "../../mobile/src/sync/hub";
 import { LanSync } from "../../mobile/src/sync/lan";
+import { receiptParts } from "../../mobile/src/ui/intel";
 
 const SERVER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../server.js");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -137,6 +138,16 @@ describe("tablet app <-> base station <-> dashboard (real HTTP + WebSocket)", ()
     report(tab.store, "road-bridge");
     await tab.lan.tick();
     expect(tab.sent).toEqual([2, 0, 1]);
+  });
+
+  it("delivery receipt: after one sync with the real base station, the tablet's receipt says Control room", async () => {
+    await startServer(tmpLog());
+    const tab = await device("tab1", "Tablet 1");
+    const ev = report(tab.store, "substation-north");
+    const ctx = () => ({ events: tab.store.events, direct: tab.lan.directVectors(), me: "tab1", now: Date.now(), nameOf: (id: string) => tab.store.nameOf(id), controlRoom: true });
+    expect(receiptParts(ev, ctx())).toEqual([{ id: "control-room", name: "Control room", got: false }]);
+    expect(await tab.lan.tick()).toBe(true);
+    expect(receiptParts(ev, ctx())).toEqual([{ id: "control-room", name: "Control room", got: true }]);
   });
 
   it("M-6: a report filed on an OFFLINE tablet reaches the dashboard through a phone on the hotspot", async () => {

@@ -3,7 +3,7 @@ import { activeEvents, applyLearning, checkRequests, computeCascade, corroborate
 import type { Runtime } from "./lib/runtime";
 import { Crest, ReportSheet, ServiceRow, TIMING, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
-import { CorroBadge, GoThere, TaskStrip, type GoTarget } from "./ui/intel";
+import { CorroBadge, GoThere, Receipt, TaskStrip, type GoTarget, type ReceiptCtx } from "./ui/intel";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
 import { COLUMNS, fmtAbout, fmtAgo, GROUPS, STATUS_WORD } from "./ui/format";
 import { MicIcon, VoiceSheet, type VoiceReport } from "./ui/voice";
@@ -12,8 +12,9 @@ import { defaultRecognizer, type SpeechRecognizer } from "./plugins/speech";
 interface Banner {
   id: number;
   text: string;
+  /** The report just filed: the banner shows its delivery receipt. */
+  eventId?: string;
   undo?: () => void;
-  details?: () => void;
 }
 /** A report just filed, waiting for its optional details. */
 interface Filed {
@@ -316,14 +317,15 @@ export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; s
     showBanner(
       `Report No. ${String(number).padStart(4, "0")} filed${hasAny ? " with details" : ""}. ${afterReport(nodeId, status)}`,
       () => undoTo(nodeId, prev),
+      eventId,
     );
   }
 
   function restore(nodeId: NodeId) {
     const prev = states[nodeId];
-    store.append({ kind: "restored", nodeId });
+    const ev = store.append({ kind: "restored", nodeId });
     setSelected(null);
-    showBanner(`Report filed. ${nodeById.get(nodeId)!.name} marked fixed.`, () => undoTo(nodeId, prev));
+    showBanner(`Report filed. ${nodeById.get(nodeId)!.name} marked fixed.`, () => undoTo(nodeId, prev), ev.id);
   }
 
   /** Undo never edits the log: it appends the previous status again. */
@@ -340,9 +342,9 @@ export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; s
     pushToast("Undone");
   }
 
-  function showBanner(text: string, undo?: () => void, details?: () => void) {
+  function showBanner(text: string, undo?: () => void, eventId?: string) {
     const id = ++seqRef.current;
-    setBanner({ id, text, undo, details });
+    setBanner({ id, text, undo, eventId });
     setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), 10_000);
   }
 
@@ -368,6 +370,11 @@ export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; s
     setSelected(id);
   };
   const me = store.identity.deviceId;
+  // Delivery receipts: who has what (peers' hellos, the base station's vector, heartbeats' `seen`).
+  const receiptCtx: ReceiptCtx = {
+    events: store.events, direct: rt.directVectors(), me, now: Date.now(),
+    nameOf: (id) => store.nameOf(id), controlRoom: !!rt.lan.url,
+  };
   // only reports since the last demo reset count as new
   const newCount = activeEvents(store.events).filter(
     // a "details" copy belongs to the report it adds to, so it is not a new report
@@ -484,9 +491,13 @@ export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; s
       {banner && (
         <div className="banner" data-testid="banner">
           <span>{banner.text}</span>
-          <span className="banner-note">Saved. It will be shared with other devices when they are nearby.</span>
+          <span className="banner-note">
+            {(() => {
+              const ev = banner.eventId ? store.events.find((e) => e.id === banner.eventId) : undefined;
+              return ev ? <Receipt ev={ev} ctx={receiptCtx} /> : "Saved. It will be shared with other devices when they are nearby.";
+            })()}
+          </span>
           <span className="banner-actions">
-            {banner.details && <button className="btn" onClick={banner.details}>Add details</button>}
             {banner.undo && <button className="btn btn-ghost-light" onClick={banner.undo}>Undo</button>}
           </span>
         </div>
@@ -519,6 +530,9 @@ export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; s
           now={now}
           onlyNode={log.onlyNode}
           onGoThere={(t) => setGoTo(t)}
+          receipt={receiptCtx}
+          scenario={scenario}
+          onCopied={() => pushToast("Copied")}
           onClose={() => { setLog(null); setSeenAt(Date.now()); }}
         />
       )}

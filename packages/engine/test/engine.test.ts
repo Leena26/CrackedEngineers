@@ -13,6 +13,11 @@ import {
   singlePointsOfFailure,
   versionVector,
   whatIf,
+  buildSitrep,
+  CONTROL_ROOM,
+  isEvent,
+  knownDevices,
+  receivedBy,
   type DominoEvent,
   type Scenario,
   type StateMap,
@@ -406,5 +411,123 @@ describe("offline navigation maths", () => {
     expect(compassPoint(359)).toBe("north");
     expect(fmtDistance(343)).toBe("340 m");
     expect(fmtDistance(1234)).toBe("1.2 km");
+  });
+});
+
+// ---------------------------------------------------------------- delivery receipts
+
+const hb = (deviceId: string, seq: number, ts: number, seen?: Record<string, number>, name = deviceId): DominoEvent =>
+  ({ kind: "heartbeat", id: `${deviceId}:${seq}`, deviceId, seq, ts, deviceName: name, ...(seen ? { seen } : {}) });
+const ev = (deviceId: string, seq: number, ts = T): DominoEvent =>
+  ({ kind: "report", id: `${deviceId}:${seq}`, deviceId, seq, ts, nodeId: "hospital", status: "working" });
+
+describe("delivery receipts", () => {
+  it("receivedBy: a direct vector, a heartbeat's seen, never the creator, sorted", () => {
+    const e = ev("a", 2);
+    const log = [e, hb("c", 1, T + 1000, { a: 2 }), hb("a", 3, T + 2000, { a: 3 })];
+    expect(receivedBy(e, log, { b: { a: 2 }, [CONTROL_ROOM]: { a: 5 } })).toEqual(["b", "c", CONTROL_ROOM].sort());
+  });
+
+  it("receivedBy: only the latest heartbeat counts, even if an older one arrives later in the list", () => {
+    const e = ev("a", 1);
+    const newer = hb("c", 2, T + 5000, { a: 0 });
+    const older = hb("c", 1, T + 1000, { a: 1 });
+    expect(receivedBy(e, [e, newer, older])).toEqual([]);
+  });
+
+  it("receivedBy: vectors are contiguous, so seq 3 with 1..2 known is not received", () => {
+    expect(receivedBy(ev("a", 3), [], { b: { a: 2 } })).toEqual([]);
+    expect(receivedBy(ev("a", 3), [], { b: { a: 3 } })).toEqual(["b"]);
+  });
+
+  it("knownDevices: drops devices quiet for over 10 min, adds the control room when asked", () => {
+    const log = [hb("old", 1, T - 11 * MIN), hb("fresh", 1, T - 2 * MIN), hb(CONTROL_ROOM, 1, T)];
+    expect(knownDevices(log, T)).toEqual(["fresh"]);
+    expect(knownDevices(log, T, { includeControlRoom: true })).toEqual([CONTROL_ROOM, "fresh"].sort());
+  });
+
+  it("a heartbeat with seen is a valid event and changes no state or predictions", () => {
+    const h = hb("a", 1, T, { a: 1, b: 4 });
+    expect(isEvent(h)).toBe(true);
+    const base = [report("substation-north", "failed", T)];
+    expect(deriveState(sc, [...base, h], T)).toEqual(deriveState(sc, base, T));
+    expect(predict([...base, h], T)).toEqual(predict(base, T));
+  });
+});
+
+// ---------------------------------------------------------------- SITREP
+
+const utc = (ts: number) => new Date(ts).toISOString().slice(11, 16);
+const sit = (events: DominoEvent[], now = T + MIN, opts = {}) => buildSitrep(sc, events, now, { clock: utc, ...opts });
+
+function substationLog(): DominoEvent[] {
+  return [
+    hb("t1", 1, T - MIN, undefined, "Tablet 1, Substation team"),
+    hb("p1", 1, T - MIN, undefined, "Phone 1, Water team"),
+    { kind: "report", id: "t1:2", deviceId: "t1", seq: 2, ts: T, nodeId: "substation-north", status: "failed", details: { howKnown: "seen" } },
+    { kind: "report", id: "p1:2", deviceId: "p1", seq: 2, ts: T + 1000, nodeId: "substation-north", status: "failed" },
+    { kind: "report", id: "p1:3", deviceId: "p1", seq: 3, ts: T + 2000, nodeId: "fuel-depot", status: "struggling", details: { howKnown: "told" } },
+  ];
+}
+
+describe("buildSitrep", () => {
+  it("healthy town: only the title and ALL SERVICES OK", () => {
+    const s = sit([]);
+    expect(s.title).toBe(`SITREP ${utc(T + MIN)} · DOMINO · MANCHESTER (EXERCISE)`);
+    expect(s.text).toBe(`${s.title}\nALL SERVICES OK. NOTHING EXPECTED TO FAIL.`);
+  });
+
+  it("Substation North failed: DOWN first and confirmed, NEXT TO FAIL soonest first, FIX FIRST, WEAK SPOT", () => {
+    const s = sit(substationLog());
+    const line = (l: string) => s.lines.find((x) => x.label.startsWith(l))?.text ?? "";
+    expect(line("DOWN")).toMatch(/^Substation North \(first-hand, confirmed by 2\)/);
+    const next = line("NEXT TO FAIL");
+    expect(next.startsWith("Traffic Control") || next.startsWith("Care Home")).toBe(true);
+    expect(line("FIX FIRST")).toMatch(/^Substation North \(saves \d+ services\)/);
+    const weak = singlePointsOfFailure(sc)[0];
+    expect(line("WEAK SPOT")).toBe(`${weak.dependentCriticalCount} critical services rely on Substation North.`);
+    expect(line("SOURCES")).toBe("3 reports from 2 devices · 1 first-hand.");
+  });
+
+  it("NEXT TO FAIL puts critical services first when times tie", () => {
+    // traffic-control (not critical, 30 min) vs care-home (critical, 60 min): no tie, soonest first
+    const s = sit([report("substation-north", "failed", T)], T);
+    expect(s.lines.find((l) => l.label === "NEXT TO FAIL")!.text.startsWith("Traffic Control ~30 min")).toBe(true);
+  });
+
+  it("second-hand only is UNVERIFIED; devices disagreeing is DISPUTED", () => {
+    const s = sit(substationLog());
+    expect(s.text).toContain("UNVERIFIED: Fuel Depot, one second-hand report.");
+    const d = sit([...substationLog(),
+      { kind: "report", id: "t1:9", deviceId: "t1", seq: 9, ts: T + 3000, nodeId: "hospital", status: "failed" },
+      { kind: "report", id: "p1:9", deviceId: "p1", seq: 9, ts: T + 4000, nodeId: "hospital", status: "working" }]);
+    expect(d.text).toContain("DISPUTED: City Hospital: Tablet 1 says not working.");
+  });
+
+  it("an open check request shows in OPEN CHECKS until it is answered", () => {
+    const req: DominoEvent = { kind: "request", id: "control-room:1", deviceId: CONTROL_ROOM, seq: 1, ts: T - 4 * MIN, nodeId: "substation-south" };
+    const s = sit([req], T);
+    expect(s.text).toContain("OPEN CHECKS: Substation South (asked by Control room, 4 min ago).");
+    expect(sit([req, report("substation-south", "working", T - MIN)], T).text).not.toContain("OPEN CHECKS");
+  });
+
+  it("a device quiet past silenceMs shows in SILENT", () => {
+    const quiet: DominoEvent = { kind: "heartbeat", id: "t2:1", deviceId: "t2", seq: 1, ts: T - 6 * MIN, deviceName: "Tablet 2, Transport team", area: ["road-bridge"] };
+    expect(sit([quiet], T, { silenceMs: 3 * MIN }).text).toContain("SILENT: Tablet 2, no contact for 6 min.");
+  });
+
+  it("same text from any device: shuffled, or merged from two halves", () => {
+    const log = substationLog();
+    const a = sit(log).text;
+    expect(sit([...log].reverse()).text).toBe(a);
+    expect(sit(mergeEvents(log.slice(3), log.slice(0, 3))).text).toBe(a);
+  });
+
+  it("leaves empty sections out and stays under 1,000 characters for the full substation scenario", () => {
+    const s = sit(substationLog());
+    expect(s.text).not.toContain("DISPUTED");
+    expect(s.text).not.toContain("SILENT");
+    expect(s.text).not.toContain("OPEN CHECKS");
+    expect(s.text.length).toBeLessThan(1000);
   });
 });

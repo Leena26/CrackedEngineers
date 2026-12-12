@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { manchester } from "@domino/scenario";
-import type { DominoEvent } from "@domino/engine";
+import { versionVector, type DominoEvent } from "@domino/engine";
 import { App } from "../src/App";
 import { memoryKV } from "../src/lib/kv";
 import { Runtime } from "../src/lib/runtime";
@@ -120,5 +120,51 @@ describe("Going Dark: Go there (offline navigation)", () => {
     fireEvent.click(screen.getByTestId("reports-btn"));
     fireEvent.click(screen.getByRole("button", { name: "📍 Go there" }));
     expect(screen.getByTestId("go-there").textContent).toContain("Water Pumping Station");
+  });
+});
+
+describe("delivery receipts", () => {
+  const phoneHeartbeat = (rt: Runtime) =>
+    act(() => {
+      rt.store.mergeIn([{ kind: "heartbeat", id: `ph:${++seq}`, deviceId: "ph", seq, ts: Date.now(), deviceName: "Phone 1", seen: versionVector(rt.store.events) } as DominoEvent], "Phone 1");
+    });
+
+  it("banner: 'Saved on this device' when alone, then '✓ Phone 1' once the phone's heartbeat says it has it", async () => {
+    const rt = await setup();
+    fireEvent.click(screen.getByTestId("tile-hospital"));
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.getByTestId("banner").textContent).toContain("Saved on this device · will send when someone is nearby");
+    phoneHeartbeat(rt);
+    expect(screen.getByTestId("banner").textContent).toContain("✓ Phone 1");
+  });
+
+  it("a log card shows 'Reached: ✓ Phone 1'", async () => {
+    const rt = await setup();
+    act(() => { rt.store.append({ kind: "report", nodeId: "hospital", status: "struggling" }); });
+    phoneHeartbeat(rt);
+    fireEvent.click(screen.getByTestId("reports-btn"));
+    expect(screen.getByTestId("reports-log").textContent).toContain("Reached: ✓ Phone 1");
+  });
+
+  it("Runtime heartbeats carry `seen`", async () => {
+    const rt = await setup();
+    const hb = rt.store.events.find((e) => e.kind === "heartbeat");
+    expect(hb).toMatchObject({ kind: "heartbeat", seen: expect.any(Object) });
+  });
+});
+
+describe("SITREP", () => {
+  it("Reports log -> SITREP shows the DOWN line after a failure; Copy uses the clipboard", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const rt = await setup();
+    act(() => { rt.store.append({ kind: "report", nodeId: "substation-north", status: "failed" }); });
+    fireEvent.click(screen.getByTestId("reports-btn"));
+    fireEvent.click(screen.getByTestId("sitrep-btn"));
+    const card = screen.getByTestId("sitrep");
+    expect(card.textContent).toContain("SITREP");
+    expect(card.textContent).toContain("DOWN (3): Substation North");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copy" })); });
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("FIX FIRST: Substation North"));
   });
 });

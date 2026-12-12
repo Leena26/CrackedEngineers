@@ -4,7 +4,7 @@ import { useDominoState, useInternetCheck } from "./data/useDominoState";
 import { isReplay } from "./data/reports";
 import { Graph } from "./components/Graph";
 import { Crest } from "./components/Crest";
-import { ChecksPanel, DevicesBadge, LatestReports, LensPanel, StagesStrip, WhatIfPanel } from "./components/Panels";
+import { ChecksPanel, SitrepModal, DevicesBadge, LatestReports, LensPanel, StagesStrip, WhatIfPanel } from "./components/Panels";
 
 export type Lens = "overview" | "cascade" | "risk" | "restore";
 const LENSES: { id: Lens; label: string }[] = [
@@ -36,6 +36,7 @@ export default function App() {
     [live, whatIfOn, broken, lens, after],
   );
   const replay = isReplay(live.events);
+  const [sitrep, setSitrep] = useState(false);
   const exitWhatIf = () => { setWhatIfOn(false); setBroken([]); };
   const internet = useInternetCheck();
   const [selected, setSelected] = useState<NodeId | null>(null);
@@ -68,6 +69,7 @@ export default function App() {
         </div>
         <div className="badges">
           <DevicesBadge view={live} />
+          <button className="badge sitrep" onClick={() => setSitrep(true)}>SITREP</button>
           {replay && <span className="badge replay">▶ REPLAY · recorded scenario</span>}
           {view.source === "mock" && <span className="badge mock">Mock data</span>}
           {view.source === "live" && (
@@ -112,6 +114,7 @@ export default function App() {
           <LatestReports view={live} />
         </aside>
       </main>
+      {sitrep && <SitrepModal view={live} onClose={() => setSitrep(false)} />}
     </div>
   );
 }
