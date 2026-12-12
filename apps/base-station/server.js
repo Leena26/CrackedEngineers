@@ -21,6 +21,18 @@ function mergeEventsTemp(a, b) {
   for (const e of [...a, ...b]) byId.set(e.id, e);
   return [...byId.values()].sort((x, y) => x.ts - y.ts || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
+// TODO(engine): replace with versionVector from @domino/engine.
+// Highest UNBROKEN seq per device (a gap means we are still missing something, so ask again).
+function versionVectorTemp(events) {
+  const seen = new Map();
+  for (const e of events) {
+    if (!seen.has(e.deviceId)) seen.set(e.deviceId, new Set());
+    seen.get(e.deviceId).add(e.seq);
+  }
+  const v = {};
+  for (const [d, s] of seen) { let n = 0; while (s.has(n + 1)) n++; v[d] = n; }
+  return v;
+}
 // TODO(engine): replace with missingFor from @domino/engine.
 function missingForTemp(mine, vector = {}) {
   return mine.filter((e) => e.seq > (vector[e.deviceId] ?? 0));
@@ -64,7 +76,8 @@ const server = http.createServer((req, res) => {
         const before = events.length;
         events = mergeEventsTemp(events, incoming);
         if (events.length !== before) { save(); broadcast(); }
-        json(res, 200, { type: "events", events: reply });
+        // LanSyncResponse (packages/engine/src/protocol.ts): the tablet uses `vector` to send only what we lack.
+        json(res, 200, { type: "events", vector: versionVectorTemp(events), events: reply });
       } catch (err) {
         json(res, 400, { error: String(err) });
       }
