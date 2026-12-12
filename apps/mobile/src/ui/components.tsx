@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { NodeState, Prediction, ServiceNode } from "@domino/engine";
 import { backupLine, backupQuestion, plainStatus, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
+import { CorroBadge, type GoTarget } from "./intel";
+import type { Corroboration } from "@domino/engine";
 
 
 // ---------- One service, one row ----------
@@ -15,12 +17,16 @@ export function ServiceRow(props: {
   /** Position in a playing domino ripple, if any. */
   rippleIndex?: number;
   nameOf: (id: string) => string;
+  corro?: Corroboration;
+  /** This service's predicted failure rests on one unverified (second-hand) report. */
+  unverified?: boolean;
+  deviceName?: (id: string) => string;
   onTap: () => void;
 }) {
   const s = plainStatus(props.state, props.pred, props.now, props.nameOf, props.node.bufferLabel);
   return (
     <button
-      className={`row-item tone-${s.tone} ${props.flash ? "flash" : ""} ${props.rippleIndex !== undefined ? "topple" : ""}`}
+      className={`row-item tone-${s.tone} ${props.flash ? "flash" : ""} ${props.rippleIndex !== undefined ? "topple" : ""} ${props.unverified ? "unverified" : ""}`}
       style={props.rippleIndex !== undefined ? ({ "--i": props.rippleIndex } as React.CSSProperties) : undefined}
       onClick={props.onTap}
       data-testid={`tile-${props.node.id}`}
@@ -32,6 +38,8 @@ export function ServiceRow(props: {
       <span className="row-text">
         <span className="row-name">{props.node.name}</span>
         {s.detail && <span className={`row-hint ${s.urgent ? "urgent" : ""}`}>{s.detail}</span>}
+        {props.deviceName && <CorroBadge c={props.corro} nameOf={props.deviceName} />}
+        {props.unverified && <span className="corro corro-warn">If the unverified report is true</span>}
       </span>
       <span className="row-status">
         <StatusGlyph tone={s.tone} />
@@ -80,6 +88,9 @@ export interface FormContext {
   lastReport?: { word: string; tone: string; by: string; ago: string; note?: string; photo?: string };
   /** How many reports exist for this service (all devices). */
   reportCount: number;
+  corro?: Corroboration;
+  /** Where the most recent located report was filed, for Go there. */
+  goTarget?: GoTarget;
 }
 
 type Status3 = "working" | "struggling" | "failed";
@@ -96,6 +107,9 @@ export function ReportSheet(props: {
   onClose: () => void;
   onShowReports: () => void;
   nameOf?: (id: string) => string;
+  onAskCheck?: () => void;
+  onGoThere?: (t: GoTarget) => void;
+  deviceName?: (id: string) => string;
 }) {
   const [filed, setFiled] = useState<Status3 | "fixed" | null>(null);
   const { node, ctx } = props;
@@ -131,6 +145,11 @@ export function ReportSheet(props: {
               Filed by {ctx.deviceName} · {time} · No internet needed
             </div>
           </div>
+          {props.onAskCheck && (
+            <button className="btn ask-btn" onClick={props.onAskCheck} title="Ask nearby devices to go and check">
+              Ask someone to check
+            </button>
+          )}
           <button className="btn-close" onClick={props.onClose} aria-label="Close">✕</button>
         </div>
 
@@ -150,6 +169,10 @@ export function ReportSheet(props: {
                   {ctx.lastReport.note ? ` · “${ctx.lastReport.note}”` : ""}
                 </div>
                 {ctx.lastReport.photo && <img className="last-photo" src={ctx.lastReport.photo} alt="Last report photo" />}
+                {props.deviceName && <CorroBadge c={ctx.corro} nameOf={props.deviceName} />}
+                {ctx.goTarget && props.onGoThere && (
+                  <button className="link go-link" onClick={() => props.onGoThere!(ctx.goTarget!)}>📍 Go there →</button>
+                )}
               </>
             ) : (
               <>

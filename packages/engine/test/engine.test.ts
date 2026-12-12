@@ -339,3 +339,72 @@ describe("photos fit the mesh", () => {
     expect(chunks.flat().length).toBe(4);
   });
 });
+
+// ---------- intelligence: tasking, corroboration, offline navigation ----------
+import { bearingDeg, checkRequests, compassPoint, corroborate, distanceM, fmtDistance, isEvent as isEv } from "../src";
+
+describe("check requests (Direction)", () => {
+  const req = (nodeId: string, ts: number, id = `cr:${ts}`): DominoEvent => ({ kind: "request", id, deviceId: "cr", seq: ts, ts, nodeId });
+  it("a request is open until someone reports on that service after it", () => {
+    const ev = [report("substation-south", "failed", T - 10), req("substation-south", T)];
+    expect(checkRequests(ev)[0].answer).toBeUndefined(); // the earlier report does not answer it
+    const answered = checkRequests([...ev, report("substation-south", "working", T + 5, "ph")]);
+    expect(answered[0].answer).toMatchObject({ deviceId: "ph", status: "working" });
+  });
+  it("requests are valid events, cleared by a reset, and do not change the cascade", () => {
+    expect(isEv(req("hospital", T))).toBe(true);
+    const reset: DominoEvent = { kind: "reset", id: "r:1", deviceId: "r", seq: 1, ts: T + 1, scenarioId: sc.id };
+    expect(checkRequests([req("hospital", T), reset])).toEqual([]);
+    expect(predict([req("substation-north", T)], T)["water-pump"].failAt).toBeUndefined();
+  });
+});
+
+describe("corroboration (weighing sources)", () => {
+  let n = 0;
+  const r = (nodeId: string, status: "working" | "struggling" | "failed", deviceId: string, ts: number, extra = {}): DominoEvent => {
+    n++;
+    return { kind: "report", id: `${deviceId}:c${n}`, deviceId, seq: 1000 + n, ts, nodeId, status, ...extra };
+  };
+  it("no reports: none; one plain report: single", () => {
+    expect(corroborate(sc, [])["hospital"].level).toBe("none");
+    expect(corroborate(sc, [r("hospital", "failed", "a", T)])["hospital"].level).toBe("single");
+  });
+  it("one second-hand voice is unverified; a first-hand one or a photo is not", () => {
+    expect(corroborate(sc, [r("hospital", "failed", "a", T, { details: { howKnown: "told" } })])["hospital"].level).toBe("unverified");
+    expect(corroborate(sc, [r("hospital", "failed", "a", T, { details: { howKnown: "seen" } })])["hospital"]).toMatchObject({ level: "single", firstHand: 1 });
+    expect(corroborate(sc, [r("hospital", "failed", "a", T, { photo: "data:image/jpeg;base64,xx" })])["hospital"].firstHand).toBe(1);
+  });
+  it("a later details copy carries its grading onto the device's word", () => {
+    const first = r("hospital", "failed", "a", T);
+    const details = r("hospital", "failed", "a", T + 1, { detailsFor: first.id, details: { howKnown: "told" } });
+    expect(corroborate(sc, [first, details])["hospital"].level).toBe("unverified");
+  });
+  it("two independent devices agreeing: confirmed; the same device twice is still one voice", () => {
+    expect(corroborate(sc, [r("hospital", "failed", "a", T), r("hospital", "failed", "a", T + 1)])["hospital"].level).toBe("single");
+    expect(corroborate(sc, [r("hospital", "failed", "a", T), r("hospital", "failed", "b", T + 1)])["hospital"]).toMatchObject({ level: "confirmed", agree: ["a", "b"] });
+  });
+  it("devices that disagree: disputed, latest word sets the status, a fix counts as working", () => {
+    const c = corroborate(sc, [r("hospital", "failed", "a", T, { details: { howKnown: "told" } }), r("hospital", "working", "b", T + 1)])["hospital"];
+    expect(c).toMatchObject({ level: "disputed", status: "working", agree: ["b"], disagree: [{ deviceId: "a", status: "failed" }] });
+    const fix: DominoEvent = { kind: "restored", id: "c:fix", deviceId: "c", seq: 1, ts: T + 2, nodeId: "hospital" };
+    expect(corroborate(sc, [r("hospital", "working", "b", T + 1), fix])["hospital"]).toMatchObject({ level: "confirmed", status: "working" });
+  });
+  it("a device changing its own mind is not a dispute", () => {
+    expect(corroborate(sc, [r("hospital", "failed", "a", T), r("hospital", "working", "a", T + 1)])["hospital"].level).toBe("single");
+  });
+});
+
+describe("offline navigation maths", () => {
+  const town = { lat: 53.4808, lng: -2.2426 };
+  it("distance and bearing", () => {
+    const north = { lat: town.lat + 0.009, lng: town.lng }; // ~1 km north
+    expect(distanceM(town, north)).toBeGreaterThan(990);
+    expect(distanceM(town, north)).toBeLessThan(1010);
+    expect(bearingDeg(town, north)).toBeCloseTo(0, 0);
+    expect(bearingDeg(town, { lat: town.lat, lng: town.lng + 0.01 })).toBeCloseTo(90, 0);
+    expect(compassPoint(44)).toBe("north-east");
+    expect(compassPoint(359)).toBe("north");
+    expect(fmtDistance(343)).toBe("340 m");
+    expect(fmtDistance(1234)).toBe("1.2 km");
+  });
+});

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { checkRequests, corroborate, type Corroboration } from "@domino/engine";
+import { sendCheckRequest } from "../data/send";
 import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
@@ -41,9 +43,12 @@ export function CascadePanel({ view, selected }: P & { selected: NodeId | null }
   if (!selected) return <section className="panel"><h2>Why does it fail?</h2><p className="muted">Click a service on the map.</p></section>;
   const p = predictions[selected];
   const chain = p?.cause ?? [];
+  const c = corroborate(scenario, view.events)[selected];
   return (
     <section className="panel">
       <h2>Why: {nameOf(scenario, selected)}</h2>
+      <CorroLine c={c} view={view} />
+      <RequestButton view={view} nodeId={selected} />
       {!p?.failAt ? (
         <p className="muted">Not predicted to fail.</p>
       ) : (
@@ -165,6 +170,7 @@ export function Timeline({ view }: P) {
       if (e.kind === "report")
         return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  ${nameOf(scenario, e.nodeId).toUpperCase()} ${e.status.toUpperCase()}${e.backupRunning ? " (ON BACKUP)" : ""}${e.note ? ` · ${e.note}` : ""}` };
       if (e.kind === "restored") return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  ${nameOf(scenario, e.nodeId).toUpperCase()} RESTORED` };
+      if (e.kind === "request") return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  CHECK REQUEST: ${nameOf(scenario, e.nodeId).toUpperCase()}${e.note ? ` · ${e.note}` : ""}` };
       return { id: e.id, text: `${t}  ${e.deviceId.toUpperCase()}  SCENARIO RESET` };
     });
   return (
@@ -186,8 +192,8 @@ export function StagesPanel({ view }: P) {
   useEffect(() => {
     if (first.current && view.events.length === 0) return;
     first.current = false;
-    const timers = [0, 1, 2, 3].map((i) => setTimeout(() => setLit(i), i * 350));
-    timers.push(setTimeout(() => setLit(-1), 4 * 350 + 1800));
+    const timers = [0, 1, 2, 3, 4].map((i) => setTimeout(() => setLit(i), i * 350));
+    timers.push(setTimeout(() => setLit(-1), 5 * 350 + 1800));
     return () => timers.forEach(clearTimeout);
   }, [sig]);
 
@@ -197,7 +203,9 @@ export function StagesPanel({ view }: P) {
   const failed = preds.filter((p) => p.status === "failed").length;
   const atRisk = preds.filter((p) => p.status === "struggling" && p.failAt !== undefined).length;
 
+  const openChecks = checkRequests(view.events).filter((r) => !r.answer).length;
   const stages = [
+    { name: "Direction", detail: `${openChecks} check request${openChecks === 1 ? "" : "s"} open` },
     { name: "Collection", detail: `${reports} field reports` },
     { name: "Processing", detail: `${view.events.length} events merged` },
     { name: "Analysis", detail: `${failed} failed · ${atRisk} at risk` },
@@ -256,6 +264,69 @@ export function WhatIfPanel({ view, real, broken, onUnbreak, onExit }: P & {
         </>
       )}
       <button className="exit" onClick={onExit}>Exit what-if</button>
+    </section>
+  );
+}
+
+
+/** How far to trust the current picture of one service (No Time to Lie). */
+export function corroLabel(c: Corroboration | undefined, names: (id: string) => string): { cls: string; text: string } {
+  if (!c || c.level === "none") return { cls: "muted", text: "No reports: assumed working" };
+  if (c.level === "confirmed") return { cls: "ok", text: `Confirmed by ${c.agree.length} devices${c.firstHand ? ` · ${c.firstHand} first-hand` : ""}` };
+  if (c.level === "unverified") return { cls: "warn", text: "UNVERIFIED: one second-hand report. Request a check." };
+  if (c.level === "disputed")
+    return { cls: "bad", text: `DISPUTED: ${c.disagree.map((d) => `${names(d.deviceId)} says ${d.status}`).join(", ")}` };
+  return { cls: "muted", text: c.firstHand ? "One first-hand report" : "One report" };
+}
+
+function deviceNamer(view: DominoView) {
+  const m = new Map<string, string>();
+  for (const e of view.events) if (e.kind === "heartbeat") m.set(e.deviceId, e.deviceName);
+  return (id: string) => m.get(id) ?? id;
+}
+
+function CorroLine({ c, view }: { c?: Corroboration; view: DominoView }) {
+  const l = corroLabel(c, deviceNamer(view));
+  return <p className={`corro-line ${l.cls}`}>{l.text}</p>;
+}
+
+/** Direction: the control room asks the field to go and check a service. */
+function RequestButton({ view, nodeId }: { view: DominoView; nodeId: NodeId }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  if (view.source !== "live") return <p className="muted">Check requests need the live base station.</p>;
+  const open = checkRequests(view.events).some((r) => r.request.nodeId === nodeId && !r.answer);
+  return (
+    <button
+      className="request-btn"
+      disabled={state === "sending"}
+      onClick={async () => {
+        setState("sending");
+        setState((await sendCheckRequest(view.events, nodeId)) ? "sent" : "failed");
+      }}
+    >
+      {state === "sending" ? "Sending…" : state === "failed" ? "Could not reach base station · retry" : open ? "Check requested · ask again" : "Request a check from the field"}
+    </button>
+  );
+}
+
+/** Open and recently answered check requests. */
+export function ChecksPanel({ view }: P) {
+  const reqs = checkRequests(view.events).filter((r) => !r.answer || view.now - r.answer.ts < 15 * 60_000);
+  if (!reqs.length) return null;
+  const names = deviceNamer(view);
+  return (
+    <section className="panel checks">
+      <h2>Check requests</h2>
+      <ul>
+        {reqs.slice(0, 5).map((r) => (
+          <li key={r.request.id} className={r.answer ? "answered" : "open"}>
+            <b>{nameOf(view.scenario, r.request.nodeId)}</b>
+            {r.answer
+              ? <> · answered by {names(r.answer.deviceId)}: <b>{r.answer.kind === "restored" ? "fixed" : r.answer.status}</b> · {ago(view.now - r.answer.ts)}</>
+              : <> · asked by {names(r.request.deviceId)} · {ago(view.now - r.request.ts)} · <span className="warn">waiting</span></>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
