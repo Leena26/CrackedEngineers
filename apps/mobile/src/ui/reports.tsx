@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   activeEvents,
+  buildSitrep,
   type DeviceId,
   type DominoEvent,
   type HowKnown,
@@ -8,13 +9,14 @@ import {
   type PeopleAffected,
   type ReportDetails,
   type ReportEvent,
+  type Scenario,
   type ServiceNode,
   type YesNoUnsure,
 } from "@domino/engine";
 import { fmtFix, getLocation, takePhoto, type Fix } from "../lib/capture";
 import { backupQuestion, fmtAgo, STATUS_WORD } from "./format";
 import { SectorIcon, StatusGlyph } from "./icons";
-import type { GoTarget } from "./intel";
+import { Receipt, type GoTarget, type ReceiptCtx } from "./intel";
 
 // ---------- plain-word labels (METHANE checklist, lay version) ----------
 
@@ -276,8 +278,14 @@ export function ReportsLog(props: {
   onlyNode?: NodeId;
   onClose: () => void;
   onGoThere?: (t: GoTarget) => void;
+  /** Delivery receipts on each card ("Reached: ✓ Phone 1 · ✓ Control room"). */
+  receipt?: ReceiptCtx;
+  /** Enables the SITREP button. */
+  scenario?: Scenario;
+  onCopied?: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [sitrep, setSitrep] = useState(false);
   const [onlyNode, setOnlyNode] = useState<NodeId | undefined>(props.onlyNode);
   const [zoom, setZoom] = useState<string | null>(null);
   const all = useMemo(() => buildLog(props.events, props.received), [props.events, props.received]);
@@ -320,6 +328,9 @@ export function ReportsLog(props: {
             </button>
           )}
         </div>
+        {props.scenario && (
+          <button className="btn sitrep-btn" onClick={() => setSitrep(true)} data-testid="sitrep-btn">SITREP</button>
+        )}
         <button className="btn-close" onClick={props.onClose} aria-label="Close reports">✕</button>
       </div>
 
@@ -349,6 +360,9 @@ export function ReportsLog(props: {
                   {e.deviceId === props.me ? "You" : props.nameOf(e.deviceId)} · {fmtAgo(props.now - e.ts)} ·{" "}
                   {new Date(e.ts).toTimeString().slice(0, 5)} · <span className="log-via">{via(e)}</span>
                 </div>
+                {props.receipt && (
+                  <div className="log-reached"><Receipt ev={e.ev} ctx={props.receipt} prefix="Reached: " /></div>
+                )}
                 <div className="log-tags">
                   {d.howKnown && <span className={`tag known-${d.howKnown}`}>{HOW_KNOWN_SHORT[d.howKnown]}</span>}
                   {d.hazards?.map((h) => <span key={h} className="tag hazard">{h}</span>)}
@@ -372,11 +386,40 @@ export function ReportsLog(props: {
         })}
       </div>
 
+      {sitrep && props.scenario && (
+        <SitrepCard scenario={props.scenario} events={props.events} now={props.now} onCopied={props.onCopied} onClose={() => setSitrep(false)} />
+      )}
+
       {zoom && (
         <div className="sheet-backdrop center" onClick={() => setZoom(null)}>
           <img className="photo-zoom" src={zoom} alt="Report photo" />
         </div>
       )}
+    </div>
+  );
+}
+
+/** SITREP: the same plain-English situation report every device builds from the same log. */
+export function SitrepCard(props: { scenario: Scenario; events: readonly DominoEvent[]; now: number; onCopied?: () => void; onClose: () => void }) {
+  const s = buildSitrep(props.scenario, props.events, props.now);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(s.text);
+      props.onCopied?.();
+    } catch {
+      /* clipboard blocked: the text is on screen and selectable */
+    }
+  };
+  return (
+    <div className="sheet-backdrop center" onClick={props.onClose}>
+      <div className="sheet sitrep-sheet" role="dialog" aria-label="Situation report" data-testid="sitrep" onClick={(e) => e.stopPropagation()}>
+        <div className="form-strip"><span>Situation report</span><span>Same on every device</span></div>
+        <pre className="sitrep-text">{s.text}</pre>
+        <div className="sitrep-actions">
+          <button className="big ok" onClick={copy}>Copy</button>
+          <button className="big plain" onClick={props.onClose}>Close</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -78,6 +78,8 @@ export interface HeartbeatEvent extends EventBase {
   deviceName: string;
   /** Nodes this device normally reports on (used by Silence as Signal). */
   area?: NodeId[];
+  /** What this device had when it sent the heartbeat (for delivery receipts). Optional: older builds ignore it. */
+  seen?: VersionVector;
 }
 
 export interface ResetEvent extends EventBase {

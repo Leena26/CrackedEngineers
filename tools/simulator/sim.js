@@ -52,7 +52,8 @@ function makeEvent(dev, partial, ts) {
   dev.seq += 1;
   const base = { id: `${dev.deviceId}:${dev.seq}`, deviceId: dev.deviceId, seq: dev.seq, ts };
   if (partial.kind === "reset") return { ...base, kind: "reset", scenarioId: scenario.id };
-  if (partial.kind === "heartbeat") return { ...base, kind: "heartbeat", deviceName: dev.deviceName, area: dev.area };
+  // `seen`: what this device has (delivery receipts): everything the base station told us about, plus its own events
+  if (partial.kind === "heartbeat") return { ...base, kind: "heartbeat", deviceName: dev.deviceName, area: dev.area, seen: { ...known, [dev.deviceId]: dev.seq } };
   // "$prev": a follow-up that adds details to this device's previous report (tablet's detailsFor).
   const p = partial.detailsFor === "$prev" ? { ...partial, detailsFor: dev.lastReportId } : partial;
   const e = { ...base, ...labelReplay(p, REPLAY) };
