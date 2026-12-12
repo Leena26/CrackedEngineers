@@ -5,6 +5,7 @@ import { App } from "../src/App";
 import { TIMING } from "../src/ui/components";
 
 TIMING.stampMs = 0; // no stamp delay in tests
+TIMING.ghostTapMs = 0; // tests tap faster than people
 import { memoryKV } from "../src/lib/kv";
 import { Runtime } from "../src/lib/runtime";
 import type { MeshTransport } from "../src/sync/hub";
@@ -248,6 +249,11 @@ describe("field app (lay user)", () => {
     fireEvent.pointerDown(screen.getByTestId("title"));
     act(() => vi.advanceTimersByTime(1300));
     fireEvent.click(screen.getByRole("button", { name: "Reset demo (all devices)" }));
+    // the same tap must not fall through and open the service underneath (ghost tap)
+    TIMING.ghostTapMs = 500;
+    fireEvent.click(screen.getByTestId("tile-substation-south"));
+    expect(screen.queryByRole("dialog", { name: /Report/ })).toBeNull();
+    TIMING.ghostTapMs = 0;
     expect(rt.store.events[rt.store.events.length - 1].kind).toBe("reset");
     expect(label("substation-north")).toBe("Substation North: OK");
     vi.useRealTimers();

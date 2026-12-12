@@ -10,6 +10,7 @@ import { GoThere } from "../src/ui/intel";
 import type { MeshTransport } from "../src/sync/hub";
 
 TIMING.stampMs = 0;
+TIMING.ghostTapMs = 0;
 afterEach(cleanup);
 
 const silentRadio: MeshTransport = { start: async () => {}, stop: async () => {}, send: async () => {}, onPeerUp: () => {}, onPeerDown: () => {}, onMessage: () => {} };
