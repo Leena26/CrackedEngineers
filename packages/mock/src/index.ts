@@ -1,13 +1,14 @@
-// MOCK DATA for building UIs before packages/engine is ready.
-// Every shape here matches the frozen contract (plan.md 2.2/2.3), so swapping to the
-// real engine is: replace `buildMock(now)` with deriveState/computeCascade/etc.
-// Numbers were worked out by hand from the cascade rule in plan.md 2.3. They are NOT an engine.
+// MOCK DATA: canned field events for building and demoing UIs with no base station or tablet.
+// The events are fake; everything derived from them (state, countdowns, weak spots, restoration)
+// comes from the REAL shared engine, so mock mode can never disagree with live mode.
 
+import {
+  computeCascade, confidenceForAge, deriveState, inferSilence, restorationPlan, singlePointsOfFailure,
+  stateAfterRepair,
+  type DeviceId, type DominoEvent, type NodeId, type NodeState, type Prediction, type RestorationEntry,
+  type Scenario, type SilenceEntry, type SpofEntry,
+} from "@domino/engine";
 import { manchester } from "./scenario";
-import type {
-  DeviceId, DominoEvent, NodeId, NodeState, Prediction, RestorationEntry, Scenario,
-  SilenceEntry, SpofEntry,
-} from "./types";
 
 export * from "./types";
 export { manchester };
@@ -28,52 +29,18 @@ export interface MockSnapshot {
   predictionsAfterFix: Record<NodeId, Prediction>;
 }
 
+/** The demo's field teams. Same ids/areas as tools/simulator so mock and live agree. */
 export const devices: { deviceId: DeviceId; deviceName: string; area: NodeId[] }[] = [
   { deviceId: "tablet-1", deviceName: "Tablet 1, Substation team", area: ["substation-north", "substation-south"] },
   { deviceId: "phone-1", deviceName: "Phone 1, Water team", area: ["water-pump", "water-tower"] },
   { deviceId: "tablet-2", deviceName: "Tablet 2, Transport team", area: ["road-bridge", "traffic-control", "fuel-depot"] },
 ];
 
-/** Single points of failure: same for every script (depends only on the scenario). */
-export const mockSpof: SpofEntry[] = [
-  { nodeId: "substation-north", dependentCriticalCount: 9, dependents: ["telecom-exchange", "mast-a", "mast-b", "water-pump", "water-tower", "hospital", "care-home", "road-bridge", "traffic-control", "control-room", "fuel-depot"] },
-  { nodeId: "telecom-exchange", dependentCriticalCount: 4, dependents: ["mast-a", "mast-b", "traffic-control", "control-room"] },
-  { nodeId: "water-pump", dependentCriticalCount: 3, dependents: ["water-tower", "hospital", "care-home"] },
-  { nodeId: "water-tower", dependentCriticalCount: 2, dependents: ["hospital", "care-home"] },
-  { nodeId: "substation-south", dependentCriticalCount: 1, dependents: ["mast-b", "fuel-depot"] },
-  { nodeId: "road-bridge", dependentCriticalCount: 0, dependents: ["fuel-depot"] },
-];
+/** Single points of failure (depends only on the scenario). */
+export const mockSpof: SpofEntry[] = singlePointsOfFailure(manchester);
 
-/** Substation North fails at T: minutes after T each node fails, plus WHY. */
-const SUBSTATION_CASCADE: Record<NodeId, { after: number; cause: NodeId[] } | null> = {
-  "substation-north": { after: 0, cause: ["substation-north"] },
-  "substation-south": null,
-  "telecom-exchange": { after: 120, cause: ["substation-north", "telecom-exchange"] },
-  "mast-a": { after: 240, cause: ["substation-north", "mast-a"] },
-  "mast-b": { after: 360, cause: ["substation-north", "telecom-exchange", "mast-b"] },
-  "water-pump": { after: 0, cause: ["substation-north", "water-pump"] },
-  "water-tower": { after: 180, cause: ["substation-north", "water-pump", "water-tower"] },
-  "hospital": { after: 900, cause: ["substation-north", "water-pump", "water-tower", "hospital"] },
-  "care-home": { after: 60, cause: ["substation-north", "care-home"] },
-  "fuel-depot": { after: 480, cause: ["substation-north", "road-bridge", "fuel-depot"] },
-  "road-bridge": { after: 0, cause: ["substation-north", "road-bridge"] },
-  "traffic-control": { after: 30, cause: ["substation-north", "traffic-control"] },
-  "control-room": { after: 480, cause: ["substation-north", "telecom-exchange", "control-room"] },
-};
-
-function allWorking(scenario: Scenario): Record<NodeId, Prediction> {
-  return Object.fromEntries(
-    scenario.nodes.map((n) => [n.id, { status: "working", cause: [], inferred: false } as Prediction]),
-  );
-}
-
-/** Same decay rule as plan.md 2.3: 1 under 10 min, linear to 0.2 at 60 min. */
-export function mockConfidence(ageMs: number): number {
-  const m = ageMs / MIN;
-  if (m <= 10) return 1;
-  if (m >= 60) return 0.2;
-  return 1 - ((m - 10) / 50) * 0.8;
-}
+/** Kept for older imports; same decay rule as the engine. */
+export const mockConfidence = confidenceForAge;
 
 function heartbeats(now: number, seqStart: number): DominoEvent[] {
   return devices.map((d, i) => ({
@@ -82,26 +49,11 @@ function heartbeats(now: number, seqStart: number): DominoEvent[] {
   }));
 }
 
-/**
- * Build a full snapshot for "now". Countdowns are relative to now, so call it every
- * second (or once, and tick minutesLeft yourself from failAt).
- * @param startedAt epoch ms when Substation North failed (keep it fixed between calls).
- */
-export function buildMock(script: MockScript, now: number, startedAt = now - 5 * MIN): MockSnapshot {
-  const scenario = manchester;
-  const state: Record<NodeId, NodeState> = Object.fromEntries(
-    scenario.nodes.map((n) => [n.id, { status: "working", confidence: 1 } as NodeState]),
-  );
-
-  if (script === "healthy") {
-    return {
-      scenario, events: heartbeats(now, 1), state, predictions: allWorking(scenario),
-      spof: mockSpof, restoration: [], silence: [], predictionsAfterFix: allWorking(scenario),
-    };
-  }
-
+/** Canned events: Substation North floods at T and teams report what they see. */
+export function mockEvents(script: MockScript, now: number, startedAt = now - 5 * MIN): DominoEvent[] {
+  if (script === "healthy") return heartbeats(now, 1);
   const T = startedAt;
-  const events: DominoEvent[] = [
+  return [
     { kind: "report", id: "tablet-2:1", deviceId: "tablet-2", seq: 1, ts: now - 45 * MIN,
       nodeId: "road-bridge", status: "working", note: "checked before storm" },
     { kind: "report", id: "tablet-1:1", deviceId: "tablet-1", seq: 1, ts: T,
@@ -112,41 +64,28 @@ export function buildMock(script: MockScript, now: number, startedAt = now - 5 *
       nodeId: "telecom-exchange", status: "struggling", backupRunning: true },
     ...heartbeats(now, 10),
   ];
+}
 
-  // Latest report per node -> state (simple; the engine does this for real).
-  for (const e of events) {
-    if (e.kind !== "report") continue;
-    state[e.nodeId] = { status: e.status, reportedAt: e.ts, byDevice: e.deviceId, confidence: mockConfidence(now - e.ts) };
-  }
-
-  const predictions: Record<NodeId, Prediction> = {};
-  for (const n of scenario.nodes) {
-    const c = SUBSTATION_CASCADE[n.id];
-    if (!c) { predictions[n.id] = { status: "working", cause: [], inferred: false }; continue; }
-    const failAt = T + c.after * MIN;
-    const minutesLeft = Math.max(0, Math.ceil((failAt - now) / MIN));
-    predictions[n.id] = {
-      status: failAt <= now ? "failed" : "struggling",
-      failAt, minutesLeft, cause: c.cause, inferred: false,
-    };
-  }
-
-  const restoration: RestorationEntry[] = [
-    // Matches engine restorationPlan (12 h horizon): the hospital fails at T+15h, so it is not counted.
-    { nodeId: "substation-north", servicesSaved: 10,
-      saves: ["telecom-exchange", "mast-a", "mast-b", "water-pump", "water-tower", "care-home", "fuel-depot", "road-bridge", "traffic-control", "control-room"] },
-  ];
-
-  // Example of Silence as Signal output (stretch). Empty by default; UIs can test with it.
-  const silence: SilenceEntry[] = [];
-
+/**
+ * Full snapshot for "now", computed by the real engine from the canned events.
+ * @param startedAt epoch ms when Substation North failed (keep it fixed between calls).
+ */
+export function buildMock(script: MockScript, now: number, startedAt = now - 5 * MIN): MockSnapshot {
+  const scenario = manchester;
+  const events = mockEvents(script, now, startedAt);
+  const state = deriveState(scenario, events, now);
+  const predictions = computeCascade(scenario, state, now);
+  const restoration = restorationPlan(scenario, state, now);
+  const top = restoration[0];
   return {
-    scenario, events, state, predictions, spof: mockSpof, restoration, silence,
-    predictionsAfterFix: allWorking(scenario),
+    scenario, events, state, predictions, spof: mockSpof, restoration,
+    silence: inferSilence(scenario, events, now),
+    predictionsAfterFix: top ? computeCascade(scenario, stateAfterRepair(scenario, state, top.nodeId, now), now) : predictions,
   };
 }
 
-/** Example silence entry, for building the "?" tile before the engine has inferSilence. */
+/** Example silence entry, for building the "?" tile. */
 export const exampleSilence: SilenceEntry = {
-  area: ["road-bridge", "traffic-control", "fuel-depot"], deviceId: "tablet-2", silentForMs: 4 * MIN,
+  area: ["road-bridge", "traffic-control", "fuel-depot"], deviceId: "tablet-2", deviceName: "Tablet 2, Transport team",
+  silentForMs: 4 * MIN, lastSeen: Date.now() - 4 * MIN,
 };
