@@ -5,6 +5,10 @@ import { App } from "./App";
 import { capacitorKV, type KV } from "./lib/kv";
 import { Runtime } from "./lib/runtime";
 import { loadIdentity, makeDeviceId, saveIdentity, type Identity } from "./lib/store";
+import "@fontsource/oswald/latin-500.css";
+import "@fontsource/oswald/latin-700.css";
+import "@fontsource/special-elite/latin-400.css";
+import "@fontsource/stardos-stencil/latin-700.css";
 import "./styles.css";
 
 const SUGGESTIONS = ["Tablet 1 · Substation team", "Tablet 2 · Water team", "Phone 1 · Volunteer", "Phone 2 · Hospital"];
@@ -14,7 +18,8 @@ export function Setup({ onDone }: { onDone: (name: string) => void }) {
   return (
     <div className="setup">
       <div className="setup-card">
-        <div className="setup-title">Domino</div>
+        <div className="setup-kicker">Civil Resilience · Field Report</div>
+        <div className="setup-title">DOMINO</div>
         <p className="setup-lead">Name this device so others know who sent a report. No account, no password.</p>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tablet 1 · Substation team" data-testid="device-name" />
         <div className="extra-row wrap">

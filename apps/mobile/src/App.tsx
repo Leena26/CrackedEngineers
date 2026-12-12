@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { computeCascade, deriveState, type DominoEvent, type NodeId, type Scenario } from "@domino/engine";
+import { computeCascade, deriveState, type DominoEvent, type NodeId, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
-import { ReportSheet, ServiceRow, useLongPress } from "./ui/components";
-import { fmtAbout, GROUPS, STATUS_WORD } from "./ui/format";
+import { Crest, ReportSheet, ServiceRow, useLongPress } from "./ui/components";
+import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
+import { COLUMNS, fmtAbout, GROUPS, STATUS_WORD } from "./ui/format";
 
 interface Banner {
   id: number;
@@ -28,6 +29,12 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
   const [menu, setMenu] = useState(false);
+  /** nodeId -> position in the falling sequence, while a domino ripple is playing. */
+  const [ripple, setRipple] = useState<Map<NodeId, number>>(new Map());
+  const rippleTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** While a ripple plays, rows that haven't toppled yet keep showing the "before" picture. */
+  const [rippleBefore, setRippleBefore] = useState<{ states: StateMap; preds: PredictionMap } | null>(null);
+  const [rippleStep, setRippleStep] = useState(-1);
   const [showSettings, setShowSettings] = useState(false);
   const seqRef = useRef(0);
 
@@ -56,6 +63,8 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       setFlash(new Set(ids));
       setTimeout(() => setFlash(new Set()), 2500);
       for (const e of visible.slice(-3)) pushToast(`${store.nameOf(e.deviceId)} reported: ${describeEvent(e)}`);
+      const failed = visible.filter((e) => e.kind === "report" && e.status === "failed");
+      if (failed.length) playRipple((failed[failed.length - 1] as { nodeId: NodeId }).nodeId, c.events.map((e) => e.id));
     });
     const u2 = rt.hub.subscribe(rerender);
     const u3 = rt.lan.subscribe(rerender);
@@ -119,10 +128,45 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       : `Thanks. ${name} marked not working.`;
   }
 
+  /** Watch the dominoes fall: each affected service topples in turn, with a clack and a buzz. */
+  function playRipple(nodeId: NodeId, newIds: string[]) {
+    rippleTimers.current.forEach(clearTimeout);
+    const t = Date.now();
+    const order = rippleOrder(scenario, store.events, nodeId, t);
+    // the picture just before these events arrived
+    const fresh = new Set(newIds);
+    const beforeStates = deriveState(scenario, store.events.filter((e) => !fresh.has(e.id)), t);
+    setRippleBefore({ states: beforeStates, preds: computeCascade(scenario, beforeStates, t) });
+    setRippleStep(-1);
+    setRipple(new Map(order.map((id, i) => [id, i])));
+    rippleTimers.current = order.map((_, i) =>
+      // the row lands in its new state at the bottom of its fall
+      setTimeout(() => {
+        setRippleStep(i);
+        clack(1 - Math.min(i, 8) * 0.05);
+        buzz(i === 0 ? 60 : 25);
+      }, i * RIPPLE_STEP_MS + 330),
+    );
+    rippleTimers.current.push(
+      setTimeout(() => {
+        setRipple(new Map());
+        setRippleBefore(null);
+      }, order.length * RIPPLE_STEP_MS + 1200),
+    );
+  }
+
+  /** What a row should show right now, taking a playing ripple into account. */
+  function shown(id: NodeId) {
+    const i = ripple.get(id);
+    if (rippleBefore && i !== undefined && i > rippleStep) return { state: rippleBefore.states[id], pred: rippleBefore.preds[id] };
+    return { state: states[id], pred: preds[id] };
+  }
+
   function file(nodeId: NodeId, status: "working" | "struggling" | "failed", backupRunning?: boolean, note?: string) {
     const prev = states[nodeId];
-    store.append({ kind: "report", nodeId, status, ...(backupRunning !== undefined ? { backupRunning } : {}), ...(note ? { note } : {}) });
+    const ev = store.append({ kind: "report", nodeId, status, ...(backupRunning !== undefined ? { backupRunning } : {}), ...(note ? { note } : {}) });
     setSelected(null);
+    if (status === "failed") playRipple(nodeId, [ev.id]);
     showBanner(afterReport(nodeId, status), () => undoTo(nodeId, prev));
   }
 
@@ -179,8 +223,12 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     <div className="app">
       <header className="bar">
         <div className="brand" {...titlePress} data-testid="title">
-          <span className="brand-name">Domino</span>
-          <span className="brand-sub">{store.identity.deviceName}</span>
+          <Crest />
+          <span className="brand-text">
+            <span className="brand-kicker">Civil Resilience · Field Report</span>
+            <span className="brand-name">DOMINO</span>
+            <span className="brand-sub">{store.identity.deviceName}</span>
+          </span>
         </div>
         <div className={`conn conn-${connTone}`} data-testid="conn">
           <span className="conn-dot" />
@@ -192,23 +240,28 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
       </header>
 
       <div className={`alert alert-${alert.tone}`} data-testid="alert">
+        <div className="alert-label">{alert.tone === "ok" ? "Situation" : "Warning"}</div>
         <div className="alert-title">{alert.title}</div>
         {alert.sub && <div className="alert-sub">{alert.sub}</div>}
       </div>
 
       <main className="list" data-testid="list">
-        {GROUPS.map((g) => {
-          const nodes = scenario.nodes.filter((n) => g.sectors.includes(n.sector));
-          if (!nodes.length) return null;
-          return (
-            <section key={g.title} className="group">
-              <h2>{g.title}</h2>
-              {nodes.map((n) => (
-                <ServiceRow key={n.id} node={n} state={states[n.id]} pred={preds[n.id]} now={now} flash={flash.has(n.id)} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
-              ))}
-            </section>
-          );
-        })}
+        {COLUMNS.map((titles) => (
+          <div className="col" key={titles.join()}>
+            {GROUPS.filter((g) => titles.includes(g.title)).map((g) => {
+              const nodes = scenario.nodes.filter((n) => g.sectors.includes(n.sector));
+              if (!nodes.length) return null;
+              return (
+                <section key={g.title} className="group">
+                  <h2>{g.title}</h2>
+                  {nodes.map((n) => (
+                    <ServiceRow key={n.id} node={n} {...shown(n.id)} now={now} flash={flash.has(n.id)} rippleIndex={ripple.get(n.id)} nameOf={(id) => nodeById.get(id)?.name ?? id} onTap={() => setSelected(n.id)} />
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        ))}
       </main>
 
       <footer className="foot">Example town. The services and times shown are made up for this demo.</footer>

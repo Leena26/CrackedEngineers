@@ -50,7 +50,7 @@ export function plainStatus(state: NodeState, p: Prediction, now: number, nameOf
     return {
       tone: "warn",
       word: "On backup",
-      detail: `${cap(bufferLabel ?? "backup")} · ${fmtAbout(p.minutesLeft)} left`,
+      detail: `${cap(bufferLabel ?? "backup")} · ${fmtAbout(p.minutesLeft).replace("about ", "")} left`,
       urgent: p.minutesLeft <= 120,
       stale,
     };
@@ -62,6 +62,13 @@ export function plainStatus(state: NodeState, p: Prediction, now: number, nameOf
 function withNote(a: string | undefined, note?: string) {
   return [note, a].filter(Boolean).join(" · ") || undefined;
 }
+
+/** Three fixed columns of groups, so everything fits on one landscape screen. */
+export const COLUMNS: string[][] = [
+  ["Power", "Water"],
+  ["Health & care", "Phones"],
+  ["Roads & fuel", "Council"],
+];
 
 /** Plain group headings for the home screen, in display order. */
 export const GROUPS: { title: string; sectors: Sector[] }[] = [

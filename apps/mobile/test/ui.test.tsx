@@ -38,16 +38,25 @@ describe("field app (lay user)", () => {
   });
 
   it("files a report in 3 taps and tells the user what it means in plain words", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { rt } = await setup();
     fireEvent.click(screen.getByTestId("tile-substation-north"));
     fireEvent.click(screen.getByRole("button", { name: "Not working" }));
+
+    // domino ripple: the knock-on services have not fallen yet...
+    expect(label("water-pump")).toBe("Water Pumping Station: OK");
+    expect(screen.getByTestId("tile-water-pump").className).toContain("topple");
+    // ...then they fall one by one, and the animation clears
+    act(() => vi.advanceTimersByTime(7_000)); // ripple done, banner (10 s) still showing
+    expect(screen.getByTestId("tile-water-pump").className).not.toContain("topple");
+    vi.useRealTimers();
 
     expect(rt.store.events.find((e) => e.kind === "report")).toMatchObject({ nodeId: "substation-north", status: "failed", deviceId: "tab1" });
     expect(label("substation-north")).toBe("Substation North: Not working");
     expect(label("water-pump")).toBe("Water Pumping Station: Not working");
     expect(label("mast-a")).toBe("Mobile Mast A: On backup");
     expect(screen.getByTestId("tile-water-pump").textContent).toContain("No supply from Substation North");
-    expect(screen.getByTestId("tile-care-home").textContent).toContain("Backup supplies · about 1 hour left");
+    expect(screen.getByTestId("tile-care-home").textContent).toContain("Backup supplies · 1 hour left");
 
     const alert = screen.getByTestId("alert").textContent!;
     expect(alert).toContain("Care Home may stop working in about 1 hour");
@@ -77,7 +86,7 @@ describe("field app (lay user)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Flooded" }));
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(rt.store.events.find((e) => e.kind === "report")).toMatchObject({ backupRunning: true, note: "Flooded", status: "working" });
-    expect(screen.getByTestId("tile-hospital").textContent).toContain("Generator · about 12 hours left");
+    expect(screen.getByTestId("tile-hospital").textContent).toContain("Generator · 12 hours left");
   });
 
   it("long-press on the title opens demo controls; reset clears everything", async () => {
