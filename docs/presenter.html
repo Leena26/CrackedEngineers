@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domino · presenter notes</title>
+<style>
+  :root {
+    --paper: #f2ead6; --card: #fffdf6; --ink: #1c2a44; --ink-soft: #4a5468; --rule: #cfc3a6;
+    --ok: #4d6b2a; --ok-bg: #e7ecd3; --warn: #a8640f; --warn-bg: #f8e6bf; --fail: #b3261e; --bad-bg: #f6d9d3;
+    --head: "Oswald", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --type: "Courier New", ui-monospace, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 4px 4px 0 var(--ink);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--paper); color: var(--ink); font: 17px/1.45 var(--sans); }
+
+  header {
+    display: flex; align-items: center; gap: 18px; padding: 12px 28px;
+    background: var(--ink); color: var(--paper); border-bottom: 4px solid var(--fail);
+  }
+  .brand { font-family: var(--head); font-weight: 700; font-size: 24px; letter-spacing: .22em; }
+  .brand small { display: block; font-size: 11px; letter-spacing: .3em; opacity: .7; font-weight: 500; }
+  nav { display: flex; gap: 8px; margin-left: auto; }
+  nav button {
+    font: 600 13px var(--head); letter-spacing: .12em; text-transform: uppercase;
+    background: transparent; color: var(--paper); border: 2px solid rgba(242,234,214,.35);
+    padding: 7px 14px; cursor: pointer;
+  }
+  nav button.on { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+
+  main { padding: 26px 28px 40px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.on { display: block; }
+
+  .hero { display: flex; align-items: baseline; gap: 22px; flex-wrap: wrap; margin-bottom: 22px; }
+  .hero h1 { font: 700 54px/1 var(--head); letter-spacing: .02em; margin: 0; text-transform: uppercase; }
+  .hero h1 em { font-style: normal; color: var(--fail); }
+  .hero .tag { font: 18px var(--type); color: var(--ink-soft); }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; }
+  .card {
+    background: var(--card); border: 2px solid var(--ink); box-shadow: var(--shadow);
+    padding: 16px 18px 14px; display: flex; flex-direction: column;
+  }
+  .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+  @media (max-width: 1000px) { .c4, .c6, .c8 { grid-column: span 12; } }
+
+  .label {
+    align-self: flex-start; font: 600 12px var(--head); letter-spacing: .22em; text-transform: uppercase;
+    background: var(--ink); color: var(--paper); padding: 3px 9px; margin-bottom: 10px;
+  }
+  .label .n { opacity: .6; margin-right: 6px; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 5px 0 5px 22px; position: relative; }
+  li::before { content: "▸"; position: absolute; left: 2px; color: var(--fail); }
+  b { font-weight: 700; }
+  .say {
+    margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--rule);
+    font: 15px/1.4 var(--type); color: var(--ink-soft);
+  }
+  .say::before { content: "SAY  "; font: 700 11px var(--head); letter-spacing: .18em; color: var(--fail); }
+
+  /* what it does: three steps */
+  .steps { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 8px; margin: 2px 0 8px; }
+  .step { border: 2px solid var(--ink); padding: 10px 12px; text-align: center; background: var(--paper); }
+  .step .big { font: 700 22px var(--head); text-transform: uppercase; letter-spacing: .06em; display: block; }
+  .step .sm { font-size: 14px; color: var(--ink-soft); }
+  .arrow { align-self: center; font: 700 22px var(--head); color: var(--fail); }
+
+  /* CP6 table */
+  .cp6 { display: grid; grid-template-columns: 1.1fr 1.6fr .8fr; border: 2px solid var(--ink); }
+  .cp6 > div { padding: 10px 14px; border-top: 1px solid var(--rule); }
+  .cp6 > .h { border-top: 0; background: var(--ink); color: var(--paper); font: 600 12px var(--head); letter-spacing: .2em; text-transform: uppercase; }
+  .cp6 .ask { font-weight: 700; }
+  .cp6 .proof { font: 700 15px var(--head); letter-spacing: .03em; }
+  .chip { display: inline-block; font: 700 12px var(--head); letter-spacing: .1em; text-transform: uppercase; padding: 1px 7px; border: 1.5px solid; margin-right: 4px; }
+  .chip.ok { color: var(--ok); background: var(--ok-bg); }
+  .chip.warn { color: var(--warn); background: var(--warn-bg); }
+  .chip.bad { color: var(--fail); background: var(--bad-bg); }
+
+  .bonus { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .bonus > div { border-left: 5px solid var(--fail); padding: 4px 12px; background: var(--paper); }
+  .bonus b { font: 700 16px var(--head); text-transform: uppercase; letter-spacing: .05em; display: block; }
+
+  .nums { display: flex; gap: 14px; flex-wrap: wrap; }
+  .num { flex: 1 1 140px; border: 2px solid var(--ink); background: var(--paper); padding: 8px 12px; }
+  .num b { display: block; font: 700 34px/1.1 var(--head); color: var(--fail); }
+  .num span { font-size: 13px; color: var(--ink-soft); }
+
+  footer { margin-top: 22px; font: 13px var(--type); color: var(--ink-soft); display: flex; justify-content: space-between; }
+  kbd { font: 12px var(--type); border: 1px solid var(--ink-soft); padding: 0 5px; }
+
+  .lede { font: 18px/1.5 var(--type); color: var(--ink-soft); margin: -10px 0 20px; max-width: 900px; }
+  .cycle { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 1000px) { .cycle { grid-template-columns: 1fr; } }
+  .stage { border: 2px solid var(--ink); background: var(--paper); padding: 10px 12px; position: relative; }
+  .stage h3 { margin: 0 0 6px; font: 700 20px var(--head); text-transform: uppercase; letter-spacing: .06em; }
+  .stage h3 i { font-style: normal; color: var(--fail); margin-right: 6px; }
+  .stage ul li { font-size: 15px; padding: 3px 0 3px 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .tile { border: 2px solid var(--ink); background: var(--paper); padding: 8px 12px; }
+  .tile b { display: block; font: 700 16px var(--head); text-transform: uppercase; letter-spacing: .04em; }
+  .tile span { font-size: 14px; color: var(--ink-soft); }
+  .group { font: 600 13px var(--head); letter-spacing: .22em; text-transform: uppercase; color: var(--fail); margin: 18px 0 8px; }
+  .group:first-of-type { margin-top: 0; }
+  .theme { margin-top: 18px; border: 2px dashed var(--ink); padding: 10px 16px; background: var(--card); }
+  .theme b { font: 700 16px var(--head); text-transform: uppercase; letter-spacing: .05em; margin-right: 8px; color: var(--fail); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><small>Presenter notes · not for the screen</small>DOMINO</div>
+  <nav id="nav"></nav>
+</header>
+
+<main>
+
+  <!-- ============ PAGE 1: WHAT DOMINO IS ============ -->
+  <section class="page" data-title="1 · Domino">
+    <div class="hero">
+      <h1>See what fails <em>next</em>, with no internet</h1>
+      <span class="tag">civil defence for the 2020s</span>
+    </div>
+
+    <div class="grid">
+
+      <div class="card c4">
+        <span class="label"><span class="n">01</span>What it is</span>
+        <ul>
+          <li><b>Field app</b> on tablets and phones</li>
+          <li><b>Control-room dashboard</b> on a laptop</li>
+          <li><b>One cascade engine</b> inside both</li>
+          <li>Talks <b>device to device</b>: Bluetooth / Wi-Fi Direct</li>
+        </ul>
+        <div class="say">A field app, a control room, and one engine that predicts the cascade.</div>
+      </div>
+
+      <div class="card c8">
+        <span class="label"><span class="n">02</span>What it does</span>
+        <div class="steps">
+          <div class="step"><span class="big">Report</span><span class="sm">one tap on Form CD-1<br>photo · GPS · how you know</span></div>
+          <span class="arrow">→</span>
+          <div class="step"><span class="big">Predict</span><span class="sm">what fails next<br><b>and when</b>, and why</span></div>
+          <span class="arrow">→</span>
+          <div class="step"><span class="big">Share</span><span class="sm">device to device<br>no internet, no server</span></div>
+        </div>
+        <div class="say">People on the ground report. Domino predicts what falls next and when. Every device gets it, with no network.</div>
+      </div>
+
+      <div class="card c4">
+        <span class="label"><span class="n">03</span>Who it's for</span>
+        <ul>
+          <li><b>Council emergency planner</b>: watches the dashboard</li>
+          <li><b>Field crews</b>: utility staff, responders, volunteers</li>
+          <li><b>Utility operators</b>: see their failure spread into other sectors</li>
+          <li>Not residents <b>yet</b> (reports aren't signed)</li>
+        </ul>
+        <div class="say">Known responders with a tablet, and a control room watching one screen.</div>
+      </div>
+
+      <div class="card c8">
+        <span class="label"><span class="n">04</span>Why it matters</span>
+        <ul>
+          <li><b>No service stands alone</b>: masts need power, the grid needs telecoms, hospitals need power and water</li>
+          <li><b>Failures spread over hours</b>, not seconds, as batteries, generators and tanks run down</li>
+          <li><b>Nobody sees the whole picture</b>: each operator sees only its own network</li>
+          <li><b>The tools die with the grid</b>: the moment it cascades, phones and internet go too</li>
+        </ul>
+        <div class="say">You can't defend what you can't see, and you can't see it if your tools die with the grid.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2: CP6 ============ -->
+  <section class="page" data-title="2 · CP6">
+    <div class="hero"><h1>Main track · <em>CP6</em></h1><span class="tag">resilience across a "system of systems"</span></div>
+    <p class="lede">No service stands alone, so failures cascade across owners. CP6 asks for three things.</p>
+    <div class="grid">
+      <div class="card c12">
+        <span class="label">The three asks</span>
+        <div class="cp6">
+          <div class="h">CP6 asks</div><div class="h">Domino shows</div><div class="h">Proof on screen</div>
+
+          <div class="ask">Model how systems depend on each other</div>
+          <div>Dependency map with <b>"needs A <i>or</i> B"</b> and <b>backup times</b></div>
+          <div class="proof">Hospital: North <i>or</i> South (dashed lines)<br><span class="chip warn">Exchange: 2 h battery</span></div>
+
+          <div class="ask">Knock-on risk · many systems on one component</div>
+          <div>Cascade engine: what fails next, <b>when</b>, and the <b>Why?</b> chain · <b>Single Points of Failure</b></div>
+          <div class="proof"><span class="chip bad">9 of 10</span> critical rest on Substation North</div>
+
+          <div class="ask">Learn from natural-disaster cascades</div>
+          <div><b>Time-to-failure with buffers</b> + <b>repair what saves the most</b> → Fix This First, before/after</div>
+          <div class="proof"><span class="chip ok">Saves 10</span> in the next 12 h</div>
+        </div>
+        <div class="bonus">
+          <div><b>Cyber, not just storms</b>A cyber attack on a substation cascades exactly like a storm. Same model, same repair order.</div>
+          <div><b>Bring your own town</b>The whole town is one file. Any council can describe its own.</div>
+        </div>
+      </div>
+
+      <div class="card c6">
+        <span class="label">Resilience goals</span>
+        <ul>
+          <li><b>Anticipate</b>: dependency map, Single Points of Failure, What-if</li>
+          <li><b>Withstand</b>: backup timing, Why? chain, offline mesh</li>
+          <li><b>Recover</b>: Fix This First, check requests, Go there</li>
+          <li><b>Adapt</b>: learned backup times, source grading</li>
+        </ul>
+        <div class="say">See the dependencies, anticipate the cascade, keep working when the networks don't.</div>
+      </div>
+
+      <div class="card c6">
+        <span class="label">Numbers to remember</span>
+        <div class="nums">
+          <div class="num"><b>9 / 10</b><span>critical on Substation North</span></div>
+          <div class="num"><b>10</b><span>saved by fixing it first</span></div>
+          <div class="num"><b>15 h</b><span>hospital fails through <i>water</i></span></div>
+        </div>
+        <div class="say">The hospital has two power supplies, and still fails, through its water.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3: GOING DARK ============ -->
+  <section class="page" data-title="3 · Going Dark">
+    <div class="hero"><h1>Going <em>Dark</em></h1><span class="tag">no internet · no grid · no signal</span></div>
+    <p class="lede">A resilience tool has to survive the failure it measures.</p>
+    <div class="grid">
+      <div class="card c4">
+        <span class="label">Predicts on the device</span>
+        <ul>
+          <li>Engine runs <b>on each tablet</b>, not a cloud</li>
+          <li>A device on its own still knows what fails next</li>
+          <li>Under <b>5 ms</b> per prediction</li>
+        </ul>
+        <div class="say">No server to lose. Every device is the whole system.</div>
+      </div>
+      <div class="card c4">
+        <span class="label">Shares device to device</span>
+        <ul>
+          <li><b>Bluetooth / Wi-Fi Direct</b> (Nearby Connections)</li>
+          <li>Swap only what the other is <b>missing</b>, relay onward</li>
+          <li>Everyone ends with the <b>same picture</b></li>
+          <li>Photos shrunk to <b>one message</b> (~11–20 KB)</li>
+        </ul>
+        <div class="say">It reached the phone by Bluetooth, with no internet.</div>
+      </div>
+      <div class="card c4">
+        <span class="label">Proven on real hardware</span>
+        <ul>
+          <li><b>Galaxy Tab A7 ↔ Galaxy A14</b>, both ways</li>
+          <li>Reports <b>and photos</b></li>
+          <li>A device that was away <b>catches up</b> by itself</li>
+        </ul>
+        <div class="say">Not a simulation: two real devices, live on stage.</div>
+      </div>
+      <div class="card c6">
+        <span class="label">Works without the network</span>
+        <ul>
+          <li><b>Go there</b>: arrow + distance from GPS and compass, no maps</li>
+          <li><b>Say what you see</b>: voice reports, offline</li>
+          <li><b>Silence as Signal</b>: a device that goes quiet is evidence</li>
+        </ul>
+        <div class="say">Navigate, not just communicate.</div>
+      </div>
+      <div class="card c6">
+        <span class="label">Fallback · proof on screen</span>
+        <ul>
+          <li>Phone hotspot, <b>mobile data off</b> + laptop base station</li>
+          <li>Dashboard: <span class="chip ok">No internet in use · LAN only</span></li>
+          <li>Receipts: <span class="chip ok">✓ Phone 1</span> <span class="chip ok">Reached 2 of 2</span></li>
+        </ul>
+        <div class="say">Zero bytes over the internet, and the screen proves it.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 4: INTELLIGENCE EVOLVED ============ -->
+  <section class="page" data-title="4 · Intelligence">
+    <div class="hero"><h1>Intelligence <em>Evolved</em></h1><span class="tag">the full intelligence cycle, live</span></div>
+    <p class="lede">Every stage runs on the shared log. The dashboard's <b>Direct · Collect · Process · Analyse · Disseminate</b> strip lights up as each one happens.</p>
+    <div class="grid">
+      <div class="card c12">
+        <span class="label">Direct → Collect → Process → Analyse → Disseminate</span>
+        <div class="cycle">
+          <div class="stage"><h3><i>1</i>Direct</h3><ul>
+            <li><b>Check requests</b>: "please check Substation South"</li>
+            <li>Travels the mesh like a report</li>
+            <li>Answered on every device</li></ul></div>
+          <div class="stage"><h3><i>2</i>Collect</h3><ul>
+            <li><b>Form CD-1</b>, follows <b>METHANE</b></li>
+            <li>Photo · GPS · hazards · casualties</li>
+            <li>Voice · device heartbeats</li></ul></div>
+          <div class="stage"><h3><i>3</i>Process</h3><ul>
+            <li><b>Source grading</b>: first-hand / second-hand / unsure</li>
+            <li>Merge &amp; de-duplicate</li>
+            <li><b>Decay</b>: fades after 10 min</li></ul></div>
+          <div class="stage"><h3><i>4</i>Analyse</h3><ul>
+            <li>Cascade + <b>Why?</b> chain</li>
+            <li><b>Corroboration</b>: confirmed / unverified / disputed</li>
+            <li>SPOF · Fix This First · What-if · learned times · silence</li></ul></div>
+          <div class="stage"><h3><i>5</i>Disseminate</h3><ul>
+            <li>Mesh + dashboard</li>
+            <li><b>Delivery receipts</b></li>
+            <li><b>SITREP</b>: same on every device</li></ul></div>
+        </div>
+        <div class="say">Not just a map of damage: tasking, collection, grading, analysis and dissemination, with no network.</div>
+      </div>
+      <div class="card c6">
+        <span class="label">Trust, not just data</span>
+        <ul>
+          <li>Every report is <b>evidence from a source</b>, not truth</li>
+          <li>One second-hand report shows <span class="chip warn">Unverified</span></li>
+          <li>A device repeating itself is still <b>one voice</b></li>
+        </ul>
+        <div class="say">A rumour can't trigger a false cascade.</div>
+      </div>
+      <div class="card c6">
+        <span class="label">It learns</span>
+        <ul>
+          <li>Exchange died early → <span class="chip warn">Learned: ~1 h, not 2 h</span></li>
+          <li>Averages what it was told with what it saw</li>
+          <li>Every device learns the same from the same log</li>
+        </ul>
+        <div class="say">The picture corrects itself from the field.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 5: FEATURES ============ -->
+  <section class="page" data-title="5 · Features">
+    <div class="hero"><h1>Everything it <em>does</em></h1><span class="tag">all real, all on screen</span></div>
+    <div class="card c12">
+      <div class="group">Field app · tablet and phone</div>
+      <div class="tiles">
+        <div class="tile"><b>Form CD-1</b><span>OK / Problems / Not working, REPORTED stamp</span></div>
+        <div class="tile"><b>Details</b><span>photo, GPS, how you know, METHANE</span></div>
+        <div class="tile"><b>Say what you see</b><span>voice report, offline</span></div>
+        <div class="tile"><b>Domino ripple</b><span>what depends on it, falling in order</span></div>
+        <div class="tile"><b>Backup gauges</b><span>how much backup is left, draining live</span></div>
+        <div class="tile"><b>Why? chain</b><span>the cause behind every prediction</span></div>
+        <div class="tile"><b>Check requests</b><span>Check now, answered everywhere</span></div>
+        <div class="tile"><b>Go there</b><span>arrow + distance, GPS and compass</span></div>
+        <div class="tile"><b>Reports log</b><span>who each report has reached</span></div>
+      </div>
+      <div class="group">Engine · the brain in every device</div>
+      <div class="tiles">
+        <div class="tile"><b>Cascade prediction</b><span>what fails next and when</span></div>
+        <div class="tile"><b>A-or-B dependencies</b><span>backups and alternative supplies</span></div>
+        <div class="tile"><b>Single Points of Failure</b><span>hidden weak spots, ranked</span></div>
+        <div class="tile"><b>Fix This First</b><span>the repair that saves the most</span></div>
+        <div class="tile"><b>What-if</b><span>break it hypothetically, safely</span></div>
+        <div class="tile"><b>Learned backup times</b><span>self-correcting from the field</span></div>
+        <div class="tile"><b>Source grading</b><span>confirmed / unverified / disputed</span></div>
+        <div class="tile"><b>Confidence decay</b><span>old reports fade</span></div>
+      </div>
+      <div class="group">Control room · dashboard</div>
+      <div class="tiles">
+        <div class="tile"><b>Live dependency map</b><span>Overview, Cascade, Risk, Restore</span></div>
+        <div class="tile"><b>Four-Minute Warning</b><span>countdowns to the next failures</span></div>
+        <div class="tile"><b>Silence as Signal</b><span>quiet device = possibly failed area</span></div>
+        <div class="tile"><b>SITREP</b><span>one-tap situation report</span></div>
+        <div class="tile"><b>Teleprinter</b><span>event timeline</span></div>
+        <div class="tile"><b>Intel cycle strip</b><span>Direct → Disseminate, lights up live</span></div>
+      </div>
+      <div class="group">Offline &amp; honest</div>
+      <div class="tiles">
+        <div class="tile"><b>Offline mesh</b><span>Bluetooth / Wi-Fi Direct, relays</span></div>
+        <div class="tile"><b>Hotspot + base station</b><span>LAN only fallback</span></div>
+        <div class="tile"><b>Delivery receipts</b><span>✓ who has it</span></div>
+        <div class="tile"><b>Reset all devices</b><span>one tap, spreads like a report</span></div>
+        <div class="tile"><b>REPLAY label</b><span>scripted runs never shown as live</span></div>
+        <div class="tile"><b>Bring your own town</b><span>the whole town is one file</span></div>
+      </div>
+      <div class="theme"><b>Theme · Cold War</b>Royal Observer Corps reported from the field because networks were expected to fail. Form CD-1, Four-Minute Warning, teleprinter. <i>Civil defence for the 2020s.</i></div>
+    </div>
+  </section>
+
+</main>
+
+<main style="padding-top:0"><footer><span>Town and timings are illustrative · the engine and predictions are real</span><span><kbd>←</kbd> <kbd>→</kbd> change page</span></footer></main>
+
+<script>
+  const pages = [...document.querySelectorAll(".page")];
+  const nav = document.getElementById("nav");
+  let cur = 0;
+  function show(i) {
+    cur = Math.max(0, Math.min(pages.length - 1, i));
+    pages.forEach((p, j) => p.classList.toggle("on", j === cur));
+    [...nav.children].forEach((b, j) => b.classList.toggle("on", j === cur));
+    location.hash = cur + 1;
+    window.scrollTo(0, 0);
+  }
+  pages.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.textContent = p.dataset.title;
+    b.onclick = () => show(i);
+    nav.appendChild(b);
+  });
+  addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") show(cur + 1);
+    if (e.key === "ArrowLeft") show(cur - 1);
+  });
+  show((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>
