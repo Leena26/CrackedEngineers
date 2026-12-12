@@ -1,0 +1,64 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { manchester } from "@domino/scenario";
+import { App } from "./App";
+import { capacitorKV, type KV } from "./lib/kv";
+import { Runtime } from "./lib/runtime";
+import { loadIdentity, makeDeviceId, saveIdentity, type Identity } from "./lib/store";
+import "./styles.css";
+
+const SUGGESTIONS = ["Tablet 1 · Substation team", "Tablet 2 · Water team", "Phone 1 · Volunteer", "Phone 2 · Hospital"];
+
+export function Setup({ onDone }: { onDone: (name: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <div className="setup">
+      <div className="setup-card">
+        <div className="brand-name big">DOMINO</div>
+        <p className="setup-lead">Name this device so others know who sent a report. No account, no password.</p>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Tablet 1 · Substation team" data-testid="device-name" />
+        <div className="extra-row wrap">
+          {SUGGESTIONS.map((s) => (
+            <button key={s} className="chip" onClick={() => setName(s)}>{s}</button>
+          ))}
+        </div>
+        <button className="big green" disabled={!name.trim()} onClick={() => onDone(name.trim())}>Start</button>
+      </div>
+    </div>
+  );
+}
+
+export function Root({ kv = capacitorKV }: { kv?: KV }) {
+  const [phase, setPhase] = useState<"loading" | "setup" | "ready">("loading");
+  const [rt, setRt] = useState<Runtime | null>(null);
+
+  async function boot(id: Identity) {
+    const r = new Runtime(kv, id);
+    await r.start();
+    setRt(r);
+    setPhase("ready");
+  }
+
+  useEffect(() => {
+    loadIdentity(kv).then((id) => (id ? boot(id) : setPhase("setup")));
+  }, []);
+
+  if (phase === "loading") return <div className="setup"><div className="brand-name big">DOMINO</div></div>;
+  if (phase === "setup")
+    return (
+      <Setup
+        onDone={async (name) => {
+          const id = { deviceId: makeDeviceId(), deviceName: name };
+          await saveIdentity(kv, id);
+          await boot(id);
+        }}
+      />
+    );
+  return <App rt={rt!} scenario={manchester} />;
+}
+
+const el = document.getElementById("root");
+if (el) {
+  // No StrictMode: it would boot the runtime (radio, timers) twice.
+  createRoot(el).render(<Root />);
+}
