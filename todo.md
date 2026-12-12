@@ -109,7 +109,7 @@ Needs: a laptop. Everything runs in a browser: `npm run dev:mobile` shows the **
 ### 3.4 Screenshots (browser builds, no tablet needed)
 - [ ] Tablet: home screen, Form CD-1, REPORTED stamp, details form, reports log.
 - [ ] Dashboard: healthy town, after Substation North fails, restoration and before/after, Silence as Signal.
-- [ ] Update the pitch site in `docs/site` with them if time allows.
+- [ ] Update the pitch site in `demo/` with them if time allows.
 
 ### 3.5 Housekeeping
 - [ ] The repo is **public**: check no answers, keys or personal data are committed (look at the `NCC` branch in particular).
