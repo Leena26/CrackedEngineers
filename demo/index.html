@@ -572,7 +572,7 @@
           <span class="d-label">How Domino answers</span>
           <ul class="checks-list">
             <li><b>Dependency map.</b> Every service, what it needs and how long it lasts on backup (battery, generator, water tank, fuel stock). It handles “needs A <em>or</em> B”, such as a hospital fed by two substations.</li>
-            <li><b>Cascade engine.</b> One simple, transparent rule: a service fails when something it needs has gone and its backup has run out. Every prediction carries its reason, for example <q>Because Substation North is not working, the Water Pump may stop in about 2 h.</q> It runs on the tablet in under 5 ms.</li>
+            <li><b>Cascade engine.</b> One simple, transparent rule: a service fails when something it needs has gone and its backup has run out. Every prediction carries its reason, for example <q>Because Substation North is not working, the Telephone Exchange may stop in about 2 h.</q> It runs on the tablet in under 5 ms.</li>
             <li><b>Single points of failure.</b> Counts how many critical services ultimately rely on each component. In the demo town, <span id="spof-inline">Substation North</span> is the shared weak point CP6 warns about.</li>
             <li><b>Fix This First.</b> The single repair that saves the most services in the next 12 hours, with a before and after view. <b>What-if</b> breaks things hypothetically for drills, without touching the real picture.</li>
             <li><b>Disaster-cascade thinking.</b> Time-to-failure with buffers and recovery prioritisation are standard ideas from disaster and infrastructure-interdependency research. A cyber attack on a substation cascades just like a storm, so the same tool supports cyber resilience planning.</li>
