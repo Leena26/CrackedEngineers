@@ -132,10 +132,9 @@ export function buildMock(script: MockScript, now: number, startedAt = now - 5 *
   }
 
   const restoration: RestorationEntry[] = [
-    { nodeId: "substation-north", servicesSaved: 11,
-      saves: ["telecom-exchange", "mast-a", "mast-b", "water-pump", "water-tower", "hospital", "care-home", "road-bridge", "traffic-control", "control-room", "fuel-depot"] },
-    { nodeId: "water-pump", servicesSaved: 0, saves: [] },
-    { nodeId: "road-bridge", servicesSaved: 0, saves: [] },
+    // Matches engine restorationPlan (12 h horizon): the hospital fails at T+15h, so it is not counted.
+    { nodeId: "substation-north", servicesSaved: 10,
+      saves: ["telecom-exchange", "mast-a", "mast-b", "water-pump", "water-tower", "care-home", "fuel-depot", "road-bridge", "traffic-control", "control-room"] },
   ];
 
   // Example of Silence as Signal output (stretch). Empty by default; UIs can test with it.
