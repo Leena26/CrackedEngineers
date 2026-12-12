@@ -366,7 +366,8 @@ Otherwise this time is for **bug fixes only**. Nothing new merges after 17:00.
 4. **(45s)** Tablet: tap Substation North, then **Not working**. The **REPORTED** stamp lands on Form CD-1. The details form opens (it follows METHANE): take a **photo**, add the **GPS** fix, answer "How do you know?" with *I can see it myself* (source grading). Close it and the **domino ripple** runs. The tablet shows what may stop next and when.
 5. **(30s)** The second device shows the "Tablet 1 reported…" toast and the same ripple. The dashboard turns red/amber at the same time. No internet.
 6. **(45s)** Dashboard: Four-Minute Warning countdowns. **Single Points of Failure** (read how many services rely on Substation North). **Fix This First**: "it saves N services" (read the real number off the screen), and toggle before/after. **What-if**: break the Telephone Exchange too. *(If time: turn off the second device and show Silence as Signal.)*
-7. **(15s)** Close: the four intelligence stages (collect with METHANE, process with source grading, analyse, disseminate). "Civil defence for the 2020s: what survives when the lights go out." The scenario is illustrative. It is built for council staff, utility crews and volunteer responders. Opening it to residents is future work, because unverified reports could trigger false cascades.
+7. **(15s)** Disseminate: point at the tablet's delivery receipt (**✓ Phone 1 · ✓ Control room**), then tap **SITREP** on the dashboard: the same plain-English report every device would read out, with no connection.
+8. **(15s)** Close: the intelligence stages (collect with METHANE, process with source grading, analyse, disseminate). "Civil defence for the 2020s: what survives when the lights go out." The scenario is illustrative. It is built for council staff, utility crews and volunteer responders. Opening it to residents is future work, because unverified reports could trigger false cascades.
 
 ---
 

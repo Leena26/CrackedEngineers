@@ -29,6 +29,8 @@ A tablet app where a responder files "OK / Problems / Not working" for a service
 - **Silence as Signal:** a device that stops checking in is itself evidence. The services it was reporting on are shown as "possibly failed (inference)".
 - **Check requests (tasking):** the control room or any tablet sends "please check Substation South". It arrives on every device as a task and shows as answered as soon as someone reports.
 - **Corroboration:** every service shows **Confirmed by 2 devices**, **Unverified · second-hand only**, or **Disputed**. A failure resting on one second-hand report is marked unverified, not presented as fact.
+- **Delivery receipts:** after filing, "✓ Phone 1 · ✓ Control room · ⏳ Tablet 2" ticks live as devices receive the report, even through relays. Devices already tell each other what they have, so this costs no extra connections.
+- **SITREP:** one tap turns the picture into a short plain-English situation report (down, next to fail, fix first, unverified, disputed, silent devices). Every device produces the same text from the same log, with no connection.
 - **Go there:** a report with GPS gets a big arrow and distance to the problem, using only GPS and the compass. No maps, no internet, no signal.
 - **Research link (say it):** time-to-failure with buffers and recovery prioritisation are standard ideas from disaster-cascade and infrastructure-interdependency research. **Cyber line:** a cyber attack on a substation cascades just like a storm, so the same tool supports cyber resilience planning.
 
@@ -41,7 +43,8 @@ A tablet app where a responder files "OK / Problems / Not working" for a service
 6. **(45 s)** On the dashboard: **Four-Minute Warning** countdowns, **Single Points of Failure** (read the number of services relying on Substation North), **Fix This First** with before/after (read the real number off the screen). **What-if**: break the Telephone Exchange too. *(If time: turn off the second device and show Silence as Signal.)*
 7. **(30 s) Direct and verify.** On the dashboard, select Substation South and click **Request a check from the field**. The phone shows the **CHECK REQUEST** strip; tap **Check now**, file it, and the dashboard shows the task **answered**. If the answer was second-hand, it shows **Unverified** and the knock-on services are hatched: "we don't treat one rumour as fact".
 8. **(15 s) Go there.** In the phone's Reports log, tap **Go there** on a located report. The arrow and distance appear, with no internet.
-9. **(15 s)** Close on the five intelligence stages and the Cold War line.
+9. **(15 s) Disseminate.** Point at the tablet's receipt line (**✓ Phone 1 · ✓ Control room**), then tap **SITREP** on the dashboard: the same report every device would read out.
+10. **(15 s)** Close on the five intelligence stages and the Cold War line.
 
 ## 6. Intelligence Evolved: the five stages, on screen
 | Stage | In Domino |
@@ -50,7 +53,7 @@ A tablet app where a responder files "OK / Problems / Not working" for a service
 | Collection | Field reports on Form CD-1 following **METHANE** (photo, GPS, hazards, casualties, access), plus device heartbeats |
 | Processing | **Source grading** (first-hand / second-hand / unconfirmed), merging and de-duplicating event logs from many devices, confidence decay |
 | Analysis | **Corroboration** (confirmed / unverified / disputed), cascade engine, single points of failure, Fix This First, what-if, Silence as Signal |
-| Dissemination | Mesh sharing device-to-device, and the control-room dashboard |
+| Dissemination | Mesh sharing device-to-device, the control-room dashboard, **delivery receipts** (who has each report) and a one-tap **SITREP**, identical on every device |
 
 ## 7. Going Dark
 The full loop (report, predict, share) works with no internet, no grid and no mobile signal. **Proven on two real devices**: tablet ↔ phone over Bluetooth / Wi-Fi Direct, in both directions, with photos. **Navigate as well as communicate:** "Go there" points you to a reported problem with GPS and the compass only. Prediction runs on each device, not in a cloud. Fallback path: a phone hotspot with mobile data off and a laptop base station. That is still no internet.
