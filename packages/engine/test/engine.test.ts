@@ -108,6 +108,29 @@ describe("computeCascade", () => {
     expect(p["water-pump"].status).toBe("working");
   });
 
+  it("restored also clears older downstream failed/on-backup reports (the demo script case)", () => {
+    // What the simulator's substation script files: knock-on failures and backups reported by field teams.
+    const ev = [
+      report("substation-north", "failed", T),
+      report("telecom-exchange", "struggling", T + 1 * MIN, "d1", { backupRunning: true }),
+      report("water-pump", "failed", T + 2 * MIN, "d2", { note: "no power" }),
+      report("water-tower", "struggling", T + 3 * MIN, "d2", { backupRunning: true }),
+      report("traffic-control", "struggling", T + 4 * MIN, "d3", { backupRunning: true }),
+      report("road-bridge", "failed", T + 5 * MIN, "d3"),
+      restored("substation-north", T + 10 * MIN),
+    ];
+    const p = predict(ev, T + 11 * MIN);
+    for (const n of sc.nodes) {
+      expect(p[n.id].failAt, n.id).toBeUndefined();
+      expect(p[n.id].status, n.id).not.toBe("failed");
+    }
+    // Not downstream of North: survives.
+    expect(predict([report("substation-south", "failed", T), ...ev], T + 11 * MIN)["substation-south"].status).toBe("failed");
+    // A report filed AFTER the restore still wins.
+    const later = predict([...ev, report("water-pump", "failed", T + 12 * MIN, "d2", { note: "flood damage" })], T + 13 * MIN);
+    expect(later["water-pump"].status).toBe("failed");
+  });
+
   it("restored node with dependency still down refills its buffer", () => {
     const ev = [report("substation-north", "failed", T), report("telecom-exchange", "failed", T + 5 * MIN), restored("telecom-exchange", T + 60 * MIN)];
     const p = predict(ev, T + 60 * MIN);
@@ -156,6 +179,22 @@ describe("restorationPlan", () => {
     const plan = restorationPlan(sc, deriveState(sc, ev, T), T);
     expect(plan[0].nodeId).toBe("substation-north");
     expect(plan[0].servicesSaved).toBeGreaterThan(plan[1].servicesSaved);
+  });
+  it("what 'Fix this first' promises matches what a real restored event delivers", () => {
+    const ev = [
+      report("substation-north", "failed", T),
+      report("water-pump", "failed", T + 2 * MIN, "d2"),
+      report("water-tower", "struggling", T + 3 * MIN, "d2", { backupRunning: true }),
+      report("road-bridge", "failed", T + 5 * MIN, "d3"),
+    ];
+    const now = T + 6 * MIN;
+    const before = predict(ev, now);
+    const plan = restorationPlan(sc, deriveState(sc, ev, now), now);
+    expect(plan[0].nodeId).toBe("substation-north");
+    const after = predict([...ev, restored("substation-north", now)], now);
+    const doomed = (p: typeof before, id: string) => p[id].failAt !== undefined && p[id].failAt! <= now + 12 * 60 * MIN;
+    const actuallySaved = sc.nodes.map((n) => n.id).filter((id) => id !== "substation-north" && doomed(before, id) && !doomed(after, id));
+    expect([...plan[0].saves].sort()).toEqual(actuallySaved.sort());
   });
   it("is empty when nothing is reported failed", () => {
     expect(restorationPlan(sc, deriveState(sc, [], T), T)).toEqual([]);

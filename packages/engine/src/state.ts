@@ -1,5 +1,5 @@
 import { compareEvents } from "./sync";
-import type { DominoEvent, Scenario, StateMap } from "./types";
+import type { DominoEvent, NodeId, NodeState, Scenario, StateMap } from "./types";
 
 export const DECAY_FRESH_MS = 10 * 60_000;
 export const DECAY_STALE_MS = 60 * 60_000;
@@ -28,7 +28,40 @@ export function activeEvents(events: readonly DominoEvent[]): DominoEvent[] {
   return sorted.slice(start);
 }
 
-/** Latest report or restore per node wins, by (ts, id). Unreported nodes are working (healthy town). */
+/** Every node that (directly or through others) depends on `id`, ignoring AND/OR. */
+export function downstreamOf(scenario: Scenario, id: NodeId): Set<NodeId> {
+  const out = new Set<NodeId>();
+  const queue = [id];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    for (const n of scenario.nodes) {
+      if (out.has(n.id) || n.id === id) continue;
+      if (n.dependsOn.some((g) => g.anyOf.includes(cur))) {
+        out.add(n.id);
+        queue.push(n.id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * A repair of `nodeId` at `at`: older "failed" or "on backup" reports downstream of it are cleared
+ * (their supply is back), so the cascade re-derives them: still failed if another supply is down.
+ * Mutates `state`; callers pass a copy.
+ */
+export function clearDownstream(scenario: Scenario, state: StateMap, nodeId: NodeId, at: number, fresh: (id: NodeId) => NodeState): void {
+  for (const d of downstreamOf(scenario, nodeId)) {
+    const s = state[d];
+    if (s && (s.status === "failed" || s.backupRunning) && (s.reportedAt ?? -Infinity) <= at) state[d] = fresh(d);
+  }
+}
+
+/**
+ * Latest report or restore per node wins, by (ts, id). Unreported nodes are working (healthy town).
+ * A `restored` on X also clears older downstream failed / on-backup reports (see clearDownstream);
+ * any report filed after the restore still wins.
+ */
 export function deriveState(scenario: Scenario, events: readonly DominoEvent[], now: number): StateMap {
   const state: StateMap = {};
   for (const n of scenario.nodes) state[n.id] = { status: "working", confidence: 1 };
@@ -48,6 +81,7 @@ export function deriveState(scenario: Scenario, events: readonly DominoEvent[], 
       };
     } else {
       state[e.nodeId] = { status: "working", reportedAt: e.ts, byDevice: e.deviceId, confidence, restored: true };
+      clearDownstream(scenario, state, e.nodeId, e.ts, () => ({ status: "working", reportedAt: e.ts, byDevice: e.deviceId, confidence }));
     }
   }
   return state;

@@ -1,3 +1,4 @@
+import { clearDownstream } from "./state";
 import type { NodeId, NodeState, Prediction, PredictionMap, Scenario, StateMap } from "./types";
 
 const MIN = 60_000;
@@ -155,6 +156,19 @@ export function singlePointsOfFailure(scenario: Scenario): SpofEntry[] {
   return out.sort((a, b) => b.dependentCriticalCount - a.dependentCriticalCount || a.nodeId.localeCompare(b.nodeId));
 }
 
+/**
+ * State as if `nodeId` were repaired now: same rule as a real `restored` event in deriveState,
+ * so "Fix this first" promises exactly what a repair delivers. Use for the before/after view:
+ * computeCascade(scenario, stateAfterRepair(...), now). Never modifies `state`.
+ */
+export function stateAfterRepair(scenario: Scenario, state: StateMap, nodeId: NodeId, now: number): StateMap {
+  const fixed: StateMap = {};
+  for (const [k, v] of Object.entries(state)) fixed[k] = { ...v };
+  fixed[nodeId] = { status: "working", reportedAt: now, confidence: 1, restored: true };
+  clearDownstream(scenario, fixed, nodeId, now, () => ({ status: "working", reportedAt: now, confidence: 1 }));
+  return fixed;
+}
+
 export interface RestorationEntry {
   nodeId: NodeId;
   servicesSaved: number;
@@ -177,10 +191,7 @@ export function restorationPlan(
 
   const candidates = scenario.nodes.filter((n) => state[n.id]?.status === "failed").map((n) => n.id);
   const out = candidates.map((id) => {
-    const fixed: StateMap = {};
-    for (const [k, v] of Object.entries(state)) fixed[k] = { ...v };
-    fixed[id] = { status: "working", reportedAt: now, confidence: 1, restored: true };
-    const res = computeCascade(scenario, fixed, now);
+    const res = computeCascade(scenario, stateAfterRepair(scenario, state, id, now), now);
     const saves = scenario.nodes
       .map((n) => n.id)
       .filter((nid) => nid !== id && atRisk(base[nid]) && !atRisk(res[nid]));

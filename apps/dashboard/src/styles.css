@@ -1,0 +1,101 @@
+/* Cold War control room: dark green phosphor + amber alerts. Phase 4 polishes this. */
+:root {
+  --bg: #050806;
+  --panel: #0b120e;
+  --line: #1d3326;
+  --text: #d8ffe6;
+  --muted: #6f8f7c;
+  --green: #39ff8a;
+  --amber: #ffb000;
+  --red: #ff3b3b;
+  --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); }
+
+.app { display: grid; grid-template-rows: auto auto 1fr 230px; height: 100%; gap: 8px; padding: 10px; }
+
+.top { display: flex; align-items: center; gap: 16px; }
+.top h1 { margin: 0; font-size: 26px; letter-spacing: 4px; color: var(--green); }
+.top h1 span { color: var(--muted); font-size: 16px; letter-spacing: 2px; }
+.scenario { color: var(--muted); font-size: 13px; }
+.badge { padding: 4px 10px; border: 1px solid; font-size: 13px; letter-spacing: 1px; }
+.badge.offline { margin-left: auto; color: var(--green); border-color: var(--green); }
+.badge.offline.warn { color: var(--amber); border-color: var(--amber); }
+.badge.mock { color: var(--amber); border-color: var(--amber); }
+.badge.live { color: var(--green); border-color: var(--green); }
+.badge.down { color: var(--red); border-color: var(--red); }
+
+.lenses { display: flex; gap: 6px; }
+.lenses button {
+  font: inherit; font-size: 15px; padding: 6px 16px; background: var(--panel); color: var(--muted);
+  border: 1px solid var(--line); cursor: pointer; letter-spacing: 1px;
+}
+.lenses button.on { color: var(--bg); background: var(--green); border-color: var(--green); }
+.lenses button.whatif { margin-left: auto; }
+.lenses button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.main { display: grid; grid-template-columns: 1fr 380px; gap: 8px; min-height: 0; }
+.graph {
+  border: 1px solid var(--line); min-height: 0;
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 40px 40px,
+    var(--bg);
+  background-blend-mode: normal;
+}
+.side { min-height: 0; overflow: auto; }
+
+.bottom { display: grid; grid-template-columns: 320px 1fr 220px; gap: 8px; min-height: 0; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; overflow: auto; min-height: 0; }
+.panel h2 { margin: 0 0 8px; font-size: 14px; letter-spacing: 3px; text-transform: uppercase; color: var(--amber); }
+.muted { color: var(--muted); }
+.big { font-size: 22px; margin: 4px 0 10px; }
+.warn { color: var(--amber); font-size: 14px; line-height: 1.4; }
+.tag { margin-left: 8px; font-size: 12px; border: 1px dashed var(--amber); color: var(--amber); padding: 1px 6px; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 15px; flex-wrap: wrap; }
+.rows li.click { cursor: pointer; }
+.rows li.click:hover, .rows li.selected { background: #13241a; }
+.rows li.failed .time { color: var(--red); }
+.rows li.soon .time { color: var(--amber); }
+.rows li.stale { color: var(--muted); }
+.rows .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.rows .name { flex: 1; }
+.rows .time { font-variant-numeric: tabular-nums; }
+.rows .sub { width: 100%; padding-left: 18px; font-size: 12px; color: var(--muted); }
+.rows .rank { color: var(--muted); width: 28px; }
+
+.chain { margin: 0; padding-left: 20px; line-height: 1.6; }
+.chain li::marker { color: var(--amber); }
+
+.timeline pre { margin: 0; font-size: 13px; line-height: 1.5; color: var(--green); white-space: pre-wrap; }
+
+.stages { display: flex; flex-direction: column; justify-content: space-around; }
+.stage { display: flex; align-items: center; gap: 10px; color: var(--muted); letter-spacing: 1px; transition: color 0.3s; }
+.stage .num { border: 1px solid var(--muted); width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; flex: none; transition: all 0.3s; }
+.stage .sname { display: flex; flex-direction: column; }
+.stage small { font-size: 11px; letter-spacing: 0; opacity: 0.8; }
+.stage.lit { color: var(--green); text-shadow: 0 0 8px rgba(57, 255, 138, 0.6); }
+.stage.lit .num { background: var(--green); color: var(--bg); border-color: var(--green); box-shadow: 0 0 10px var(--green); }
+
+/* What-if mode */
+.lenses button.on-amber { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+.main.whatif-mode .graph { outline: 2px dashed var(--amber); outline-offset: -2px; }
+.whatif-panel h2 { color: var(--amber); }
+.whatif-panel .exit { margin-top: 14px; width: 100%; font: inherit; font-size: 15px; padding: 8px; background: transparent;
+  color: var(--amber); border: 1px solid var(--amber); cursor: pointer; letter-spacing: 1px; }
+.whatif-panel .exit:hover { background: var(--amber); color: var(--bg); }
+.dot.hatch { background: repeating-linear-gradient(45deg, var(--amber) 0 3px, #1a1200 3px 6px) !important; }
+.amber { color: var(--amber); }
+
+/* Hover card */
+.graph-wrap { position: relative; min-height: 0; display: flex; }
+.graph-wrap .graph { flex: 1; }
+.hover-card { position: absolute; z-index: 5; pointer-events: none; min-width: 220px; max-width: 300px;
+  background: #0b120ef2; border: 1px solid var(--green); padding: 8px 10px; font-size: 13px; line-height: 1.5; }
+.hover-card b { color: var(--green); }
+.hover-card .warn { color: var(--amber); }
+.hover-card .tag { display: inline-block; margin: 2px 0; }
