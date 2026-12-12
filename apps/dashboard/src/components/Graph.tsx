@@ -180,7 +180,9 @@ export function Graph({ view, lens, selected, onSelect, broken = [] }: Props) {
           text: label,
           size,
           color: STATUS_COLOR[p?.status ?? "unknown"],
-          opacity: stale ? 0.45 : 1, // "old report" fade
+          // Graded fade with report age (Gate 3: a 45-min-old report must visibly fade, even though
+          // the "old report" label only appears below 40%). 1.0 -> fully solid, 0.2 floor -> 0.35.
+          opacity: state[n.id]?.reportedAt !== undefined ? 0.35 + 0.65 * Math.max(0, (conf - 0.2) / 0.8) : 1,
         });
         el.toggleClass("stale", stale && !broken.includes(n.id));
         el.toggleClass("inferred", !!p?.inferred && !broken.includes(n.id));
