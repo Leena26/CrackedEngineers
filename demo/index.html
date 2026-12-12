@@ -313,6 +313,63 @@
   .lb img { max-height: 86vh; width: auto; border: 3px solid var(--paper); box-shadow: 10px 10px 0 rgba(0,0,0,.4); }
   .lb p { font-family: var(--type); font-size: 15px; color: var(--paper); margin: 14px 0 0; text-align: center; }
 
+
+  /* ---------- tracks: case files ---------- */
+  .track-index { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 40px; }
+  .track-index a { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--head); font-weight: 700; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-left: 8px solid var(--c); padding: 7px 14px; box-shadow: 3px 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+  .track-index a b { font-family: var(--stencil); color: var(--c); }
+  .track-index a:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink); }
+  .dossier { background: var(--card); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); margin: 0 0 34px; scroll-margin-top: 110px; position: relative; }
+  .dossier::after { content: ""; position: absolute; top: -2px; right: 28px; width: 70px; height: 18px; background: var(--c); opacity: .9; }
+  .d-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 20px; background: var(--ink); color: var(--paper); border-bottom: 5px solid var(--c); font-family: var(--head); font-weight: 700; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
+  .d-file { font-family: var(--type); font-weight: 400; letter-spacing: 1px; text-transform: none; font-size: 14px; color: #cbc2ab; padding-right: 90px; }
+  .d-body { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr); }
+  .d-brief { padding: 26px 28px; border-right: 1.5px dashed var(--rule); background: repeating-linear-gradient(to bottom, transparent 0 31px, rgba(28,42,68,.05) 31px 32px); }
+  .d-brief h3 { font-size: 30px; line-height: 1.05; margin: 6px 0 12px; }
+  .d-brief p { font-family: var(--type); color: var(--ink-soft); margin: 0 0 16px; font-size: 16px; }
+  .d-answer { padding: 26px 28px; }
+  .d-label { display: block; font-family: var(--head); font-weight: 700; font-size: 12.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--c, var(--ink-soft)); }
+  .d-see { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .d-see span { font-family: var(--head); font-weight: 700; font-size: 12.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); }
+  .d-see a { font-family: var(--head); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; color: var(--ink); border: 1.5px solid var(--ink); padding: 3px 10px; background: var(--paper-2); }
+  .d-see a:hover { background: var(--ink); color: var(--paper); }
+  .checks-list, .stage-list { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .checks-list li { position: relative; padding-left: 32px; font-size: 16px; color: var(--ink-soft); line-height: 1.55; }
+  .checks-list li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border: 2px solid var(--ok); color: var(--ok); font: 700 14px/18px var(--head); text-align: center; background: var(--ok-bg); }
+  .checks-list.warn li::before { content: "!"; border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+  .checks-list.next li::before { content: "→"; border-color: var(--ink); color: var(--ink); background: var(--paper); }
+  .checks-list b, .stage-list b { color: var(--ink); }
+  .checks-list q, .stage-list q { font-family: var(--type); color: var(--ink); quotes: "“" "”"; }
+  .stage-list { counter-reset: st; }
+  .stage-list li { counter-increment: st; position: relative; padding-left: 44px; font-size: 16px; color: var(--ink-soft); line-height: 1.55; }
+  .stage-list li::before { content: counter(st); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--signal); color: var(--paper); border: 2px solid var(--ink); font: 700 15px/26px var(--head); text-align: center; box-shadow: 2px 2px 0 var(--ink); }
+  .mini { display: inline-block; font-family: var(--head); font-weight: 700; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; padding: 0 7px; border: 1.5px solid currentColor; margin: 2px 2px 2px 0; vertical-align: 1px; }
+  .mini.ok, .st-ok { color: var(--ok); } .mini.ok { background: var(--ok-bg); }
+  .mini.warn, .st-warn { color: var(--warn); } .mini.warn { background: var(--warn-bg); }
+  .mini.bad, .st-bad { color: var(--fail); } .mini.bad { background: var(--bad-bg); }
+  .rumour { margin-top: 18px; border: 2px solid var(--ink); background: var(--paper-2); padding: 14px 16px; box-shadow: 3px 3px 0 var(--ink); }
+  .rumour ol { margin: 8px 0 0; padding-left: 22px; font-family: var(--type); font-size: 15px; color: var(--ink); display: grid; gap: 4px; }
+  .rumour b { font-family: var(--head); text-transform: uppercase; letter-spacing: 1px; }
+  /* what we built */
+  .built { margin-top: 48px; }
+  .built-title { font-size: 26px; margin-bottom: 16px; }
+  .built-grid { display: grid; grid-template-columns: repeat(5, 1fr); border: 2px solid var(--ink); background: var(--card); box-shadow: var(--shadow); }
+  .built-grid > div { padding: 18px 18px 20px; border-left: 1.5px solid var(--rule); }
+  .built-grid > div:first-child { border-left: 0; }
+  .built-grid b { display: block; font-family: var(--head); font-weight: 700; font-size: 19px; text-transform: uppercase; margin: 6px 0 6px; line-height: 1.1; }
+  .built-grid p { margin: 0; font-size: 14.5px; color: var(--ink-soft); }
+  .built-grid code { font-family: var(--type); color: var(--ink); }
+  .built-grid .d-label { color: var(--signal); }
+  /* limitations + future */
+  .limits-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .limits-grid .d-label { font-size: 15px; color: var(--ink); border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+  @media (max-width: 980px) {
+    .d-body, .limits-grid { grid-template-columns: 1fr; }
+    .d-brief { border-right: 0; border-bottom: 1.5px dashed var(--rule); }
+    .built-grid { grid-template-columns: 1fr 1fr; }
+    .built-grid > div { border-left: 0; border-top: 1.5px solid var(--rule); }
+    .d-file { padding-right: 0; }
+  }
   @media (max-width: 980px) {
     nav.top ul { display: none; }
     .hero-grid, .console-body, .proof, .tour, .stage-panel { grid-template-columns: 1fr; }
@@ -354,6 +411,7 @@
       <li><a href="#tour">The app</a></li>
       <li><a href="#demo">Live demo</a></li>
       <li><a href="#how">How it works</a></li>
+      <li><a href="#tracks">Tracks</a></li>
       <li><a href="#proof">What works</a></li>
     </ul>
     <a class="nav-cta" href="#demo">Try it ↓</a>
@@ -377,6 +435,8 @@
           <span class="tag"><b>NCSC CP6</b> · system of systems</span>
           <span class="tag"><b>Going Dark</b> · no internet</span>
           <span class="tag"><b>Intelligence Evolved</b> · full cycle</span>
+          <span class="tag"><b>No Time to Lie</b> · is it real?</span>
+          <span class="tag"><b>Most On-Theme</b> · Cold War civil defence</span>
         </div>
         <div class="hero-stats">
           <div><b class="grad" data-count="13">0</b><span>services in the demo town</span></div>
@@ -486,18 +546,133 @@
   </div>
 </section>
 
-<section id="challenges">
+<section id="tracks">
   <div class="wrap">
-    <p class="eyebrow">Why it fits</p>
-    <h2 class="type" data-type="One build. Every track it touches."></h2>
-    <p class="sub reveal">Domino works on the problem NCSC describes and keeps working when the network is gone.</p>
-    <div class="chal">
-      <div class="card wide reveal" style="--c:var(--fail)"><span class="k">Main · NCSC CP6</span><h3>Resilience across a system of systems</h3><p>Maps how services depend on each other, puts a time on every knock-on failure, and flags the shared components that many critical services rely on. A cascade is treated like a natural disaster that spreads over time.</p></div>
-      <div class="card wide reveal" style="--c:var(--ok)"><span class="k">Side · Going Dark</span><h3>No internet, no signal, no grid</h3><p>Reporting, prediction and sharing all happen on the devices, proven tablet ↔ phone over Bluetooth and Wi-Fi Direct with photos. “Go there” points to a reported problem using only GPS and the compass.</p></div>
-      <div class="card reveal" style="--c:var(--warn)"><span class="k">Side · Intelligence Evolved</span><h3>Every stage of the cycle</h3><p>Direction with check requests, collection on a METHANE form, processing with source grading, analysis by the engine, dissemination by mesh and dashboard.</p></div>
-      <div class="card reveal" style="--c:#7ab8ff"><span class="k">No Time to Lie</span><h3>Rumours cascade too</h3><p>Every service shows whether it is confirmed by independent devices, unverified or disputed. One second-hand voice is never shown as fact.</p></div>
-      <div class="card reveal" style="--c:#d58cff"><span class="k">Theme · Blast from the Past</span><h3>What survives when the lights go out?</h3><p>Form CD-1, the Four-Minute Warning and a teleprinter: Cold War civil defence, rebuilt for a world that runs on phones.</p></div>
-    </div>
+    <p class="eyebrow">The tracks</p>
+    <h2 class="type" data-type="One build. Five tracks. Here is how it answers each."></h2>
+    <p class="sub reveal">Domino is entered for the main challenge and four side tracks. Each brief is below, with what we built to answer it and where to see it on this page.</p>
+    <nav class="track-index reveal">
+      <a href="#t-cp6" style="--c:var(--fail)"><b>01</b>NCSC CP6</a>
+      <a href="#t-dark" style="--c:var(--ok)"><b>02</b>Going Dark</a>
+      <a href="#t-intel" style="--c:var(--warn)"><b>03</b>Intelligence Evolved</a>
+      <a href="#t-lie" style="--c:#2f5d8a"><b>04</b>No Time to Lie</a>
+      <a href="#t-theme" style="--c:#6b3f7a"><b>05</b>Most On-Theme</a>
+    </nav>
+
+    <article class="dossier reveal" id="t-cp6" style="--c:var(--fail)">
+      <header class="d-head"><span class="d-no">Track 01 · Main challenge</span><span class="d-file">File: NCSC CP6</span></header>
+      <div class="d-body">
+        <div class="d-brief">
+          <span class="d-label">The brief</span>
+          <h3>How do we build resilience across a “system of systems”?</h3>
+          <p>NCSC asks for three things: model how systems depend on each other, understand knock-on risk (including many systems relying on one component), and learn from natural-disaster cascades.</p>
+          <div class="d-see"><span>See it:</span><a href="#demo">Live demo</a><a href="#tour" data-tour="dash">Control room</a></div>
+        </div>
+        <div class="d-answer">
+          <span class="d-label">How Domino answers</span>
+          <ul class="checks-list">
+            <li><b>Dependency map.</b> Every service, what it needs and how long it lasts on backup (battery, generator, water tank, fuel stock). It handles “needs A <em>or</em> B”, such as a hospital fed by two substations.</li>
+            <li><b>Cascade engine.</b> One simple, transparent rule: a service fails when something it needs has gone and its backup has run out. Every prediction carries its reason, for example <q>Because Substation North is not working, the Water Pump may stop in about 2 h.</q> It runs on the tablet in under 5 ms.</li>
+            <li><b>Single points of failure.</b> Counts how many critical services ultimately rely on each component. In the demo town, <span id="spof-inline">Substation North</span> is the shared weak point CP6 warns about.</li>
+            <li><b>Fix This First.</b> The single repair that saves the most services in the next 12 hours, with a before and after view. <b>What-if</b> breaks things hypothetically for drills, without touching the real picture.</li>
+            <li><b>Disaster-cascade thinking.</b> Time-to-failure with buffers and recovery prioritisation are standard ideas from disaster and infrastructure-interdependency research. A cyber attack on a substation cascades just like a storm, so the same tool supports cyber resilience planning.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="dossier reveal" id="t-dark" style="--c:var(--ok)">
+      <header class="d-head"><span class="d-no">Track 02 · Side challenge</span><span class="d-file">File: Going Dark</span></header>
+      <div class="d-body">
+        <div class="d-brief">
+          <span class="d-label">The brief</span>
+          <h3>Keep working with no internet, no signal and no grid.</h3>
+          <p>The full loop of report, predict and share has to work when the network is gone, which is exactly when an outage needs it.</p>
+          <div class="d-see"><span>See it:</span><a href="#proof">Field tests</a><a href="#tour">Field tablet</a></div>
+        </div>
+        <div class="d-answer">
+          <span class="d-label">How Domino answers</span>
+          <ul class="checks-list">
+            <li><b>Prediction on every device.</b> The engine runs on the tablet, not in a cloud, so a tablet on its own still knows what fails next. Reports are saved on every change, so closing the app loses nothing.</li>
+            <li><b>Offline mesh.</b> Reports are small append-only events (under 200 bytes). When devices meet over Bluetooth and Wi-Fi (Android Nearby Connections), each sends what the other is missing and relays it onward. Every device ends up with the same picture, with no server.</li>
+            <li><b>Proven on real hardware.</b> A Samsung Galaxy Tab A7 and a Galaxy A14 connected over the radio with no internet and exchanged reports in both directions, including photos. A device that had been away caught up automatically.</li>
+            <li><b>Go there: navigate, not just communicate.</b> Any report with a GPS fix gets a big arrow and the distance to the problem (<q>Water Pumping Station · 340 m · head north-east</q>) from GPS and the compass only. No maps, no internet, no signal. It warns <q>Vehicles can't reach it: go on foot</q> when the reporter said so.</li>
+            <li><b>Hotspot fallback.</b> A phone hotspot with mobile data off, plus a laptop base station. Still no internet, and the dashboard says so: <q>No internet in use · LAN only</q>.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="dossier reveal" id="t-intel" style="--c:var(--warn)">
+      <header class="d-head"><span class="d-no">Track 03 · Side challenge</span><span class="d-file">File: Intelligence Evolved</span></header>
+      <div class="d-body">
+        <div class="d-brief">
+          <span class="d-label">The brief</span>
+          <h3>Cover the whole intelligence cycle.</h3>
+          <p>Domino runs every stage, from asking the field to look through to getting the answer to everyone who needs it, and the dashboard lights each stage up as an update flows through.</p>
+          <div class="d-see"><span>See it:</span><a href="#how">Interactive cycle</a></div>
+        </div>
+        <div class="d-answer">
+          <span class="d-label">How Domino answers</span>
+          <ol class="stage-list">
+            <li><b>Direct.</b> Check requests: the control room or any tablet asks <q>please check Substation South</q>. It travels over the mesh, shows on every device as a task with <i>Check now</i>, and is marked answered as soon as anyone reports. Stale and unverified reports prompt a check automatically.</li>
+            <li><b>Collect.</b> Form CD-1, following METHANE, the UK emergency services' incident checklist: exact location (GPS), type of problem, hazards, access, people affected and casualties, plus a photo. Device heartbeats are collected too.</li>
+            <li><b>Process.</b> Source grading (seen first-hand, second-hand, unconfirmed), merging and de-duplicating logs from many devices, and confidence decay: a report starts to fade after 10 minutes and bottoms out after an hour.</li>
+            <li><b>Analyse.</b> Corroboration, the cascade engine with a reason for every prediction, single points of failure, Fix This First, what-if, and Silence as Signal: a device that stops checking in is itself evidence, so the services it reported on show as “possibly failed (inference)”.</li>
+            <li><b>Disseminate.</b> Device-to-device mesh to every tablet in range, and the control-room dashboard.</li>
+          </ol>
+        </div>
+      </div>
+    </article>
+
+    <article class="dossier reveal" id="t-lie" style="--c:#2f5d8a">
+      <header class="d-head"><span class="d-no">Track 04 · Side challenge</span><span class="d-file">File: No Time to Lie</span></header>
+      <div class="d-body">
+        <div class="d-brief">
+          <span class="d-label">The brief</span>
+          <h3>Is it real? In a crisis, rumours cascade like failures.</h3>
+          <p>Domino treats every report as evidence from a source, not as the truth.</p>
+          <div class="rumour">
+            <span class="d-label">The rumour, defeated on screen</span>
+            <ol>
+              <li>Someone files a second-hand “hospital has failed”.</li>
+              <li>It shows as <b class="st-warn">Unverified</b> and a check is requested.</li>
+              <li>A responder on site reports <b class="st-ok">OK</b> with a photo.</li>
+              <li>The hospital shows <b class="st-bad">Disputed</b> until the picture is clear.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="d-answer">
+          <span class="d-label">How Domino answers</span>
+          <ul class="checks-list">
+            <li><b>Source grading on every report.</b> “How do you know?”: I can see it myself, someone told me, or not sure. Shown as Seen first-hand, Second-hand or Unconfirmed. A photo counts as first-hand.</li>
+            <li><b>Corroboration per service.</b> <span class="mini ok">Confirmed by 2 devices</span> <span class="mini warn">Unverified · second-hand only</span> <span class="mini bad">Disputed: Phone 1 says OK</span>. A device repeating itself is still one voice.</li>
+            <li><b>A lone second-hand report never looks like fact.</b> The warning is tagged UNVERIFIED, the knock-on services are hatched with “if the unverified report is true”, and one tap on <i>Ask someone to check</i> sends a check request to nearby devices.</li>
+            <li><b>Confidence decay.</b> Old reports fade, so yesterday's rumour doesn't outlive the facts.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="dossier reveal" id="t-theme" style="--c:#6b3f7a">
+      <header class="d-head"><span class="d-no">Track 05 · Most On-Theme</span><span class="d-file">File: A Blast from the Past</span></header>
+      <div class="d-body">
+        <div class="d-brief">
+          <span class="d-label">The brief</span>
+          <h3>What survives when the lights go out?</h3>
+          <p>That was the Cold War question for civil defence and continuity of government. Domino asks it again for infrastructure that runs on phones. Civil defence for the 2020s.</p>
+        </div>
+        <div class="d-answer">
+          <span class="d-label">How Domino answers</span>
+          <ul class="checks-list">
+            <li><b>Origin story.</b> In the Cold War, Britain's Royal Observer Corps posts and civil-defence wardens reported from the field by telephone and teleprinter, on the assumption that normal networks would fail. Domino is that idea for today, with no wires at all.</li>
+            <li><b>Form CD-1.</b> The field report is styled as a civil-defence form and stamped <span class="mini bad">Reported</span> when filed.</li>
+            <li><b>Four-Minute Warning.</b> The countdown board is named after the UK's Cold War attack warning. The event log is a <b>teleprinter</b>, and the dashboard is a control room.</li>
+            <li><b>A 1960s civil-defence poster.</b> Both apps and this page share one look: cream paper, navy ink, signal red, olive and ochre, stencil and typewriter type. Colour only ever carries meaning.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -531,6 +706,16 @@
         </div>
       </div>
     </div>
+    <div class="built reveal">
+      <h3 class="built-title">What we built</h3>
+      <div class="built-grid">
+        <div><span class="d-label">01 · Field app</span><b>Tablet and phone app</b><p>Android (Capacitor + React, with a Java plugin for Nearby Connections). Also runs in a browser.</p></div>
+        <div><span class="d-label">02 · Engine</span><b>Shared cascade engine</b><p>TypeScript, written once and used by the tablet, the dashboard and this page. Never a second copy.</p></div>
+        <div><span class="d-label">03 · Dashboard</span><b>Control room</b><p>Live map, Four-Minute Warning, weak spots, Fix This First, what-if, check requests and latest reports.</p></div>
+        <div><span class="d-label">04 · Base station</span><b>Laptop hub</b><p>A small server for the hotspot path: <code>/sync</code> for devices and a WebSocket for the dashboard.</p></div>
+        <div><span class="d-label">05 · Simulator</span><b>Fake devices</b><p>Scripted scenarios for testing and as a backup demo. Any scripted run is labelled <span class="mini bad">REPLAY</span>.</p></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -550,9 +735,41 @@
   </div>
 </section>
 
-<section style="padding-top:0">
+<section id="limits" class="alt">
   <div class="wrap">
-    <div class="honest reveal"><span class="mono">BE ADVISED</span><p>The Manchester scenario is fictional. The services, dependencies and backup times are illustrative and are not real infrastructure data. The screens on this page are rendered from the app's own styles and the real engine. What we built is the method and a working offline tool.</p></div>
+    <p class="eyebrow">Straight answers</p>
+    <h2 class="type" data-type="What it can't do yet, and what comes next."></h2>
+    <p class="sub reveal">Stated plainly, the same way we would answer a judge.</p>
+    <div class="limits-grid">
+      <div class="card reveal">
+        <span class="d-label">Known limitations</span>
+        <ul class="checks-list warn">
+          <li><b>Mesh testing.</b> Proven on two real Android devices in both directions, with photos. A three-device relay has only been tested with simulated radios.</li>
+          <li><b>No identity verification.</b> Anyone with the app can file a report. Corroboration and check requests weaken false reports, but reports are not signed yet. It is meant for known responders, not the public.</li>
+          <li><b>Compass accuracy.</b> “Go there” depends on the phone's GPS and compass. Indoors or near metal the arrow can drift, so it also gives the direction in words.</li>
+          <li><b>Low-resolution photos.</b> Photos are shrunk to about 11–20 KB so they fit one Bluetooth message.</li>
+          <li><b>Illustrative data.</b> Predictions use made-up backup times, not real infrastructure data.</li>
+        </ul>
+      </div>
+      <div class="card reveal">
+        <span class="d-label">Future work</span>
+        <ul class="checks-list next">
+          <li><b>Signed reports and verified resident reporting</b>, so the public can contribute without false cascades.</li>
+          <li><b>LoRa radio</b> for tiny messages over kilometres.</li>
+          <li><b>QR-code transfer</b> between devices with no radio at all.</li>
+          <li><b>Data mules</b>: a vehicle or person carrying the log between areas that are cut off.</li>
+          <li><b>Uncertainty ranges</b> from many simulations, instead of single times.</li>
+          <li><b>Human dependencies</b>: staff, shift cover and fuel drivers.</li>
+          <li><b>Real asset data</b> in place of the illustrative town.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:64px">
+  <div class="wrap">
+    <div class="honest reveal"><span class="mono">BE ADVISED</span><p>The Manchester scenario is fictional. The services, dependencies and backup times are illustrative and are not real infrastructure data. The screens on this page are rendered from the apps' own styles and the real engine. Any scripted run is labelled REPLAY and never presented as live. What we built is the method and a working offline tool.</p></div>
   </div>
 </section>
 
@@ -718,12 +935,13 @@
   }));
   new IntersectionObserver(es => es.forEach(e => { inView = e.isIntersecting; if (inView) show(idx); else clearTimeout(timer); }), { threshold: .35 }).observe(tourBox);
   buildSet("tablet");
+  document.querySelectorAll("[data-tour]").forEach(a => a.addEventListener("click", () => { const b = document.querySelector(`.seg button[data-set="${a.dataset.tour}"]`); if (b) b.click(); }));
 
   // ================= intelligence cycle =================
   const STAGES = [
-    ["Direction", "Ask the field to look", "The control room, or any tablet, sends a check request: “please check Substation South”. It arrives on every device as a task and is marked answered as soon as someone reports.", ["Request a check from the dashboard or a tablet", "Shown as a task strip on every device", "Answered automatically by the next report"], "img/dash-healthy.webp"],
+    ["Direction", "Ask the field to look", "The control room, or any tablet, sends a check request: “please check Substation South”. It arrives on every device as a task and is marked answered as soon as someone reports. Stale and unverified reports prompt a check automatically.", ["Request a check from the dashboard or a tablet", "Shown as a task strip on every device", "Answered automatically by the next report"], "img/dash-healthy.webp"],
     ["Collection", "Report in seconds", "Tap a service, tap what you see. The details form follows METHANE, the UK emergency services' incident checklist: location, hazards, access, people affected, casualties, plus a photo.", ["Form CD-1 with a REPORTED stamp", "Photo and GPS, shrunk to fit one radio message", "Device heartbeats for Silence as Signal"], "img/tab-details.webp"],
-    ["Processing", "One shared, graded log", "Every report is a small append-only event. Logs from many devices merge in any order and always agree. Each report carries its source: first-hand, second-hand or unconfirmed.", ["Merge and de-duplicate across devices", "Source grading on every report", "Confidence decays after 10 minutes"], "img/tab-stamp.webp"],
+    ["Processing", "One shared, graded log", "Every report is a small append-only event. Logs from many devices merge in any order and always agree. Each report carries its source: first-hand, second-hand or unconfirmed.", ["Merge and de-duplicate across devices", "Source grading on every report", "Fades after 10 minutes, bottoms out after an hour"], "img/tab-stamp.webp"],
     ["Analysis", "Explainable predictions", "A rule-based cascade engine works out what fails, when and why, in milliseconds on the tablet. Corroboration marks each service confirmed, unverified or disputed.", ["Reason chain for every prediction", "Single points of failure and Fix This First", "What-if and Silence as Signal"], "img/dash-cascade.webp"],
     ["Dissemination", "Device to device", "Phones and tablets pass updates directly over Bluetooth and Wi-Fi (Android Nearby Connections), relaying for each other. A laptop base station feeds the dashboard over a hotspot with no internet.", ["Proven tablet ↔ phone, with photos", "Store and forward until devices meet", "Hotspot fallback: still no internet"], "img/tab-ripple.webp"],
   ];
@@ -794,6 +1012,7 @@
   }
 
   const spof = D.singlePointsOfFailure(S)[0];
+  const si = document.getElementById("spof-inline"); if (si) si.textContent = `${byId[spof.nodeId].name}, which ${spof.dependentCriticalCount} critical services rely on,`;
   $("spof").innerHTML = `<p class="callout"><span class="big grad">${spof.dependentCriticalCount}</span><b>critical services rely on ${byId[spof.nodeId].name}.</b> ${spof.dependents.map(i => byId[i].name).join(", ")}.</p>`;
 
   function predictions() {
