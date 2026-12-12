@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { NodeState, Prediction, Scenario, ServiceNode } from "@domino/engine";
-import { describe, fmtAgo, fmtCountdown, fmtDuration } from "./format";
+import { describe, fmtAgo, fmtCountdown, fmtShort } from "./format";
 
 export const QUICK_NOTES = ["Flooded", "No fuel", "Smoke seen", "Road blocked", "No staff", "Generator on"];
 
@@ -58,7 +58,7 @@ export function MapView(props: {
 }) {
   const { scenario, states, preds } = props;
   const byId = new Map(scenario.nodes.map((n) => [n.id, n]));
-  const W = 1000, H = 1000, PAD = 70;
+  const W = 1400, H = 1000, PAD = 80;
   const pos = (n: ServiceNode) => ({ x: PAD + (n.position.x / 1000) * (W - 2 * PAD), y: PAD + (n.position.y / 1000) * (H - 2 * PAD) });
   return (
     <svg className="map" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
@@ -103,7 +103,7 @@ export function MapView(props: {
             <circle cx={p.x} cy={p.y} r={34} className="map-circle" opacity={d.stale ? 0.45 : 1} />
             <text x={p.x} y={p.y + 62} textAnchor="middle" className="map-label">{n.name}</text>
             {preds[n.id].failAt !== undefined && preds[n.id].status !== "failed" && (
-              <text x={p.x} y={p.y + 8} textAnchor="middle" className="map-count">{fmtDuration(preds[n.id].minutesLeft ?? 0)}</text>
+              <text x={p.x} y={p.y + 8} textAnchor="middle" className="map-count">{fmtShort(preds[n.id].minutesLeft ?? 0)}</text>
             )}
             {preds[n.id].status === "failed" && (
               <text x={p.x} y={p.y + 10} textAnchor="middle" className="map-count">✕</text>

@@ -42,6 +42,7 @@ describe("field app", () => {
 
     const banner = screen.getByTestId("banner").textContent!;
     expect(banner).toContain("Substation North failed.");
+    expect(banner).toContain("Care Home goes down in about 1 hour");
     expect(banner).toContain("Fix this first: Substation North");
     expect(banner).toContain("Will send to other devices when nearby");
 
@@ -88,7 +89,7 @@ describe("field app", () => {
     fireEvent.pointerDown(screen.getByTestId("title"));
     act(() => vi.advanceTimersByTime(1300));
     fireEvent.click(screen.getByRole("button", { name: "Reset demo" }));
-    expect(rt.store.events.at(-1)?.kind).toBe("reset");
+    expect(rt.store.events[rt.store.events.length - 1].kind).toBe("reset");
     expect(screen.getByTestId("tile-substation-north").getAttribute("aria-label")).toBe("Substation North: Working");
     vi.useRealTimers();
   });

@@ -45,3 +45,9 @@ export function describe(state: NodeState, p: Prediction): { tone: Tone; word: s
   if (state.status === "struggling") return { tone: "amber", word: "Struggling", stale };
   return { tone: "green", word: "Working", stale };
 }
+
+/** Very short, fits inside a map circle: "30m", "4h", "15h". */
+export function fmtShort(minutes: number): string {
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))}m`;
+  return `${Math.round(minutes / 60)}h`;
+}

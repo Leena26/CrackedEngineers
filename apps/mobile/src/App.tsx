@@ -122,9 +122,11 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
     if (status !== "failed") return `Saved. ${name} marked ${status}.`;
     const st = deriveState(scenario, store.events, Date.now());
     const pr = computeCascade(scenario, st, Date.now());
-    const next = scenario.nodes
+    // Lead with the first critical service at risk (hospital, care home...), else any.
+    const atRisk = scenario.nodes
       .filter((n) => n.id !== nodeId && pr[n.id].cause.includes(nodeId) && pr[n.id].status !== "failed" && pr[n.id].failAt !== undefined)
-      .sort((a, b) => pr[a.id].failAt! - pr[b.id].failAt!)[0];
+      .sort((a, b) => pr[a.id].failAt! - pr[b.id].failAt!);
+    const next = atRisk.find((n) => n.critical) ?? atRisk[0];
     const fix = restorationPlan(scenario, st, Date.now())[0];
     let text = `${name} failed.`;
     if (next) text += ` ${next.name} goes down in ${fmtAbout(pr[next.id].minutesLeft ?? 0)}.`;
@@ -184,7 +186,15 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
   // ---- status bar values ----
   const peers = [...rt.hub.peers.values()];
   const lastSync = Math.max(rt.hub.lastSyncAt ?? 0, rt.lan.lastOkAt ?? 0);
-  const baseOk = rt.lan.url && rt.lan.lastOkAt && now - rt.lan.lastOkAt < 15_000;
+  const nearbyErr = rt.settings?.nearbyEnabled ? (rt.nearby as { lastError?: string }).lastError : undefined;
+  const radioProblem = nearbyErr
+    ? /bluetooth is off/i.test(nearbyErr)
+      ? "Turn on Bluetooth"
+      : /permission/i.test(nearbyErr)
+        ? "Allow nearby access"
+        : "Radio problem"
+    : undefined;
+  const baseOk =rt.lan.url && rt.lan.lastOkAt && now - rt.lan.lastOkAt < 15_000;
 
   return (
     <div className={`app ${whatIfMode ? "whatif" : ""}`}>
@@ -196,8 +206,9 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
         <div className="status">
           <span className={`pill ${online ? "pill-on" : "pill-off"}`} data-testid="net">{online ? "Online" : "Offline"}</span>
           <span className={`pill ${peers.length ? "pill-on" : ""}`} data-testid="peers">{peers.length} nearby</span>
+          {radioProblem && <span className="pill pill-warn" data-testid="radio">{radioProblem}</span>}
           {rt.lan.url && <span className={`pill ${baseOk ? "pill-on" : "pill-warn"}`}>Base {baseOk ? "linked" : "not reached"}</span>}
-          <span className="pill" data-testid="synced">Last synced {lastSync ? fmtAgo(now - lastSync) : "never"}</span>
+          <span className="pill" data-testid="synced">Synced {lastSync ? fmtAgo(now - lastSync) : "never"}</span>
         </div>
         <div className="actions">
           <button className={`btn ${whatIfMode ? "btn-on" : ""}`} onClick={() => { setWhatIfMode(!whatIfMode); setBroken([]); }}>
