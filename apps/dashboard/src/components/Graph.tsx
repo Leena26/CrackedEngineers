@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { corroborate } from "@domino/engine";
+import { corroLabel } from "./Panels";
 import cytoscape, { type Core } from "cytoscape";
 import type { NodeId } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
@@ -239,6 +241,10 @@ function HoverCard({ view, id, x, y, deviceNames, broken }: {
         <div>Fails in <b>{countdown(p.failAt - view.now)}</b>{p.cause.length > 1 ? ` via ${nameOf(view.scenario, p.cause[0])}` : ""}</div>
       )}
       {p?.inferred && <div className="tag">inferred</div>}
+      {(() => {
+        const l = corroLabel(corroborate(view.scenario, view.events)[id], (d) => deviceNames.get(d) ?? d);
+        return <div className={l.cls === "muted" ? "muted" : l.cls === "ok" ? "" : "warn"}>{l.text}</div>;
+      })()}
       {node.bufferLabel && <div className="muted">Backup: {node.bufferLabel}, {Math.round(node.bufferMinutes / 6) / 10} h</div>}
     </div>
   );
