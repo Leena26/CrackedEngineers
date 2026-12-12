@@ -37,9 +37,32 @@ export const SCRIPTS = {
   ],
   // Everyone green: clean slate for the start of the demo.
   healthy: [{ at: 0, device: 0, event: { kind: "reset" } }],
+  // Reports with the tablet's optional details: source grading, hazards, a photo, GPS, and a follow-up
+  // "details" event that the dashboard folds into the original report (detailsFor: "$prev").
+  details: [
+    { at: 0, device: 0, event: { kind: "reset" } },
+    { at: 3, device: 0, event: { kind: "report", nodeId: "substation-north", status: "failed", note: "Flooding, Fallen power lines",
+      details: { howKnown: "seen", hazards: ["Flooding", "Fallen power lines"], peopleAffected: "many", injuries: "no", access: "no",
+        location: { lat: 53.4862, lng: -2.2401, accuracyM: 8 } }, photo: photo("#3d6fa8") } },
+    { at: 8, device: 1, event: { kind: "report", nodeId: "water-pump", status: "failed", note: "no power",
+      details: { howKnown: "told", peopleAffected: "lots" } } },
+    { at: 13, device: 1, event: { kind: "report", nodeId: "water-pump", status: "failed", detailsFor: "$prev",
+      details: { hazards: ["Road blocked"], injuries: "unsure", access: "unsure", location: { lat: 53.4791, lng: -2.2288, accuracyM: 15 } },
+      photo: photo("#5b7f3a") } },
+    { at: 18, device: 2, event: { kind: "report", nodeId: "traffic-control", status: "struggling", backupRunning: true, note: "on UPS",
+      details: { howKnown: "unsure" } } },
+  ],
   // Substation North comes back (for the restoration part of the demo).
   restore: [{ at: 0, device: 0, event: { kind: "restored", nodeId: "substation-north" } }],
 };
+
+/** A tiny stand-in "photo" (SVG data URL, well under the tablet's ~20 KB cap): pylons over water. */
+export function photo(water) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='120'><rect width='160' height='120' fill='#c9c2ae'/>` +
+    `<path d='M30 90 L45 25 L60 90 M37 60 H53 M100 90 L115 25 L130 90 M107 60 H123 M45 30 L115 30' stroke='#1c2a44' stroke-width='4' fill='none'/>` +
+    `<rect y='78' width='160' height='42' fill='${water}' opacity='.85'/></svg>`;
+  return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+}
 
 /** Label a partial event for a replay. Contract has no replay field, so it goes in `note`. */
 export function labelReplay(event, replay) {

@@ -12,6 +12,9 @@
     "@domino/engine": "*",
     "@domino/mock": "*",
     "@domino/scenario": "*",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "@fontsource/stardos-stencil": "^5.3.1",
     "cytoscape": "^3.30.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
