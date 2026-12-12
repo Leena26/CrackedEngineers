@@ -285,7 +285,6 @@ input { font: inherit; }
 .go-close { color: var(--paper); font-size: 20px; padding: 0 6px; }
 .go-head { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .go-dial { position: relative; width: min(54vmin, 320px); height: min(54vmin, 320px); border-radius: 50%; border: 4px solid var(--ink); background: var(--card); box-shadow: 6px 6px 0 var(--ink); display: grid; place-items: center; margin-top: 8px; }
-.go-dial::before { content: "N"; position: absolute; top: 6px; font-family: var(--head); font-weight: 700; color: var(--ink-soft); }
 .go-arrow { width: 78%; height: 78%; fill: var(--signal); stroke: var(--ink); stroke-width: 2.5; transition: transform 0.25s ease-out; }
 .go-north { position: absolute; bottom: 10px; font-family: var(--type); font-size: 13px; color: var(--ink-soft); }
 .go-dist { font-family: var(--head); font-weight: 700; font-size: 56px; line-height: 1; margin-top: 10px; }
