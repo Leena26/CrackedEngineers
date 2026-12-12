@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { buildSitrep, checkRequests, corroborate, type Corroboration } from "@domino/engine";
+import { activeEvents, buildSitrep, checkRequests, corroborate, type Corroboration } from "@domino/engine";
 import { CONTROL_ROOM_ID, sendCheckRequest } from "../data/send";
 import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
@@ -204,7 +204,8 @@ export function LensPanel({ view, real, lens, selected, onSelect, onFix, after, 
 /** Masthead badge: are the field teams still reporting? Ochre if any has gone quiet for 3+ min. */
 export function DevicesBadge({ view }: P) {
   const last = new Map<string, number>();
-  for (const e of view.events)
+  // Only devices heard from since the last demo reset: old devices shouldn't show as quiet.
+  for (const e of activeEvents(view.events))
     if (e.deviceId !== CONTROL_ROOM_ID) last.set(e.deviceId, Math.max(last.get(e.deviceId) ?? 0, e.ts));
   const total = last.size;
   const quiet = [...last.values()].filter((ts) => view.now - ts > 3 * 60_000).length;
