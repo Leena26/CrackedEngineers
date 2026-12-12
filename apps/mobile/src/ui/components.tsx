@@ -250,15 +250,20 @@ export function ReportSheet(props: {
           <button className="restore" onClick={() => send("fixed")}>It's been fixed</button>
         )}
 
-        {filed && (
-          <div className="filed-overlay" data-testid="filed-stamp">
-            <div className={`filed-stamp stamp-${filed === "fixed" ? "working" : filed}`}>
-              <div className="filed-top">Reported</div>
-              <div className="filed-word">{filed === "fixed" ? "Fixed" : STAMP_TEXT[filed]}</div>
-              <div className="filed-no">No. {String(ctx.number).padStart(4, "0")} · {time}</div>
-            </div>
-          </div>
-        )}
+        {filed && <FiledStamp status={filed} number={ctx.number} time={time} />}
+      </div>
+    </div>
+  );
+}
+
+/** The REPORTED stamp slammed onto a form when it is filed. */
+export function FiledStamp({ status, number, time }: { status: Status3 | "fixed"; number: number; time: string }) {
+  return (
+    <div className="filed-overlay" data-testid="filed-stamp">
+      <div className={`filed-stamp stamp-${status === "fixed" ? "working" : status}`}>
+        <div className="filed-top">Reported</div>
+        <div className="filed-word">{status === "fixed" ? "Fixed" : STAMP_TEXT[status]}</div>
+        <div className="filed-no">No. {String(number).padStart(4, "0")} · {time}</div>
       </div>
     </div>
   );
