@@ -7,10 +7,16 @@
     "tools/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:mobile": "npm run dev -w @domino/mobile",
     "dev:dashboard": "npm run dev -w @domino/dashboard",
     "dev:base": "npm run start -w @domino/base-station",
     "sim": "node tools/simulator/sim.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

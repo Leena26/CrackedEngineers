@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domino: see what fails next, with no internet</title>
+<meta name="description" content="Field reports in, cascade predictions out, shared device to device with no internet. A SpyHack 2026 project for NCSC CP6, Going Dark and Intelligence Evolved.">
+<meta property="og:title" content="Domino: see what fails next, with no internet">
+<meta property="og:description" content="When the power goes, everything else falls like dominoes. Domino predicts what fails next and shares it device to device when the phones are down.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d0b;
+    --panel: #10150f;
+    --panel-2: #151b14;
+    --line: #232c22;
+    --line-2: #2f3a2d;
+    --text: #e9e5d6;
+    --muted: #8f9a88;
+    --faint: #5d675a;
+    --ok: #3fd47f;
+    --warn: #ffb21e;
+    --fail: #ff4a3a;
+    --accent: #ff4a3a;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); font-size: 17px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before { /* faint scanlines, the only decoration */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(to bottom, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+  }
+  a { color: var(--text); text-underline-offset: 3px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); }
+
+  .classbar {
+    font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    text-align: center; padding: 7px 12px; background: #1a0f0d; color: #ff8a7d;
+    border-bottom: 1px solid #3a1813;
+  }
+
+  nav { border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-family: var(--mono); font-weight: 600; letter-spacing: .32em; font-size: 15px; text-decoration: none; }
+  .logo span { color: var(--accent); }
+  nav ul { list-style: none; display: flex; gap: 26px; margin: 0; padding: 0; }
+  nav ul a { color: var(--muted); text-decoration: none; font-size: 14px; }
+  nav ul a:hover { color: var(--text); }
+
+  header.hero { padding: 88px 0 72px; border-bottom: 1px solid var(--line); }
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+  h1 { font-size: clamp(40px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.025em; margin: 0 0 26px; font-weight: 700; max-width: 15ch; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { font-size: 21px; color: #cfcbbd; max-width: 60ch; margin: 0 0 34px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn {
+    font-family: var(--mono); font-size: 14px; letter-spacing: .06em; text-transform: uppercase;
+    background: var(--text); color: var(--bg); border: 0; padding: 13px 20px; cursor: pointer;
+    text-decoration: none; display: inline-block; border-radius: 2px;
+  }
+  .btn:hover { background: #fff; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); }
+  .btn.ghost:hover { border-color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; }
+  .tag { font-family: var(--mono); font-size: 12.5px; color: var(--muted); border: 1px solid var(--line-2); padding: 5px 10px; border-radius: 2px; }
+  .tag b { color: var(--text); font-weight: 500; }
+
+  section { padding: 84px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.12; letter-spacing: -.015em; margin: 0 0 16px; max-width: 22ch; }
+  .sub { color: var(--muted); max-width: 62ch; margin: 0 0 44px; font-size: 18px; }
+  h3 { font-size: 19px; margin: 0 0 8px; }
+
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .grid3 > div { background: var(--bg); padding: 28px; }
+  .grid3 p { margin: 0; color: #c3bfb1; font-size: 16px; }
+  .num { font-family: var(--mono); font-size: 12px; color: var(--faint); letter-spacing: .12em; margin-bottom: 14px; display: block; }
+
+  /* ---------- live demo ---------- */
+  #demo { background: linear-gradient(#0a0d0b, #0c100c); }
+  .console { border: 1px solid var(--line-2); background: var(--panel); border-radius: 3px; overflow: hidden; }
+  .console-head {
+    display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+  }
+  .console-head .status { display: flex; gap: 18px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+  .clock { color: var(--text); font-size: 14px; }
+  .console-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .map { border-right: 1px solid var(--line); position: relative; }
+  svg#graph { display: block; width: 100%; height: auto; user-select: none; }
+  .node { cursor: pointer; }
+  .node circle.core { transition: fill .25s, stroke .25s; }
+  .node:hover circle.core, .node:focus circle.core { stroke: #fff; }
+  .node:focus { outline: none; }
+  .node text { font-family: var(--sans); font-size: 22px; fill: #d9d5c6; pointer-events: none; paint-order: stroke; stroke: #10150f; stroke-width: 7px; stroke-linejoin: round; }
+  .node text.sector { font-family: var(--mono); font-size: 16px; fill: #7d8879; letter-spacing: .06em; }
+  .edge { stroke: #3a4637; stroke-width: 2.2; fill: none; transition: stroke .25s; }
+  .edge.or { stroke-dasharray: 7 6; }
+  .edge.cut { stroke: #7a2b23; }
+  .hint {
+    position: absolute; left: 18px; top: 16px; font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+    background: rgba(16,21,15,.9); padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 2px;
+  }
+  .controls { padding: 16px 18px 18px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+  .scrub { display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  .scrub label { white-space: nowrap; }
+  input[type=range] { flex: 1; accent-color: var(--warn); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .row .btn { font-size: 12.5px; padding: 9px 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  .side { display: flex; flex-direction: column; min-width: 0; }
+  .panel { padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .panel:last-child { border-bottom: 0; }
+  .panel h4 { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; font-weight: 500; }
+  .count { list-style: none; margin: 0; padding: 0; }
+  .count li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-top: 1px dashed var(--line-2); font-size: 15px; }
+  .count li:first-child { border-top: 0; }
+  .count .t { font-family: var(--mono); color: var(--warn); font-size: 15px; text-align: right; }
+  .count .why { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .empty { color: var(--faint); font-size: 14px; margin: 0; }
+  .tty {
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.7; color: #d3cfbf; max-height: 190px; overflow: auto;
+    background: #0b0f0b; border: 1px solid var(--line); padding: 10px 12px; border-radius: 2px; margin: 0; white-space: pre-wrap;
+  }
+  .tty .r { color: var(--fail); } .tty .a { color: var(--warn); } .tty .g { color: var(--ok); } .tty .m { color: var(--faint); }
+  .callout { font-size: 15px; margin: 0; }
+  .callout b { color: var(--text); }
+  .callout .big { font-family: var(--mono); font-size: 30px; color: var(--accent); display: block; line-height: 1.1; margin-bottom: 4px; }
+  .fine { font-size: 13px; color: var(--faint); margin: 14px 0 0; }
+
+  /* ---------- how it works ---------- */
+  .cycle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--line); }
+  .cycle > div { padding: 26px 24px; border-right: 1px solid var(--line); position: relative; }
+  .cycle > div:last-child { border-right: 0; }
+  .cycle .stage { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--warn); margin-bottom: 10px; display: block; }
+  .cycle p { margin: 0; font-size: 15.5px; color: #c3bfb1; }
+  .cycle code { font-family: var(--mono); font-size: 13px; color: var(--text); }
+
+  .phone-row { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; margin-top: 64px; }
+  .taps { list-style: none; counter-reset: t; padding: 0; margin: 0; }
+  .taps li { counter-increment: t; padding: 14px 0 14px 54px; position: relative; border-top: 1px solid var(--line); }
+  .taps li::before {
+    content: counter(t); position: absolute; left: 0; top: 13px; width: 34px; height: 34px; border: 1px solid var(--line-2);
+    display: grid; place-items: center; font-family: var(--mono); font-size: 14px; border-radius: 50%;
+  }
+  .tablet {
+    border: 10px solid #1c221b; border-radius: 22px; background: #0e120e; padding: 14px; aspect-ratio: 16 / 10;
+    display: grid; grid-template-rows: auto 1fr auto; gap: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5);
+  }
+  .tb-bar { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .tb-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .tb-tiles div { border-radius: 5px; padding: 8px; font-size: 11.5px; line-height: 1.25; color: #0a0d0b; font-weight: 600; display: flex; flex-direction: column; justify-content: space-between; min-height: 58px; }
+  .tb-tiles small { font-family: var(--mono); font-weight: 500; font-size: 10.5px; opacity: .8; }
+  .tb-toast { font-family: var(--mono); font-size: 11.5px; background: #1b2419; border: 1px solid var(--line-2); padding: 7px 10px; border-radius: 4px; color: #d3cfbf; }
+
+  /* ---------- challenges / proof ---------- */
+  .chal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .chal > div { background: var(--bg); padding: 28px; }
+  .chal .k { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 10px; }
+  .chal p { margin: 0; color: #c3bfb1; font-size: 16px; }
+
+  .proof { display: grid; grid-template-columns: 300px 1fr; gap: 48px; align-items: start; }
+  .stat { border-top: 2px solid var(--ok); padding-top: 14px; margin-bottom: 30px; }
+  .stat .n { font-family: var(--mono); font-size: 52px; line-height: 1; display: block; }
+  .stat .l { color: var(--muted); font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  td.res { font-family: var(--mono); font-size: 13.5px; white-space: nowrap; }
+  td.res.ok { color: var(--ok); } td.res.next { color: var(--warn); }
+
+  .users { columns: 2; column-gap: 48px; margin: 0; padding: 0; list-style: none; }
+  .users li { break-inside: avoid; padding: 14px 0; border-top: 1px solid var(--line); color: #c3bfb1; font-size: 16px; }
+  .users b { color: var(--text); display: block; font-weight: 600; }
+
+  .honest { border: 1px solid #4a3a12; background: #141108; padding: 22px 26px; border-radius: 3px; display: flex; gap: 18px; align-items: flex-start; }
+  .honest .mono { color: var(--warn); font-size: 12px; letter-spacing: .14em; white-space: nowrap; padding-top: 3px; }
+  .honest p { margin: 0; color: #d8d2bd; }
+
+  footer { padding: 48px 0 64px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+  .closing { font-size: clamp(26px, 3.2vw, 36px); line-height: 1.2; max-width: 26ch; margin: 0 0 26px; font-weight: 600; letter-spacing: -.01em; }
+
+  @media (max-width: 900px) {
+    nav ul { display: none; }
+    .console-body, .phone-row, .proof { grid-template-columns: 1fr; }
+    .map { border-right: 0; border-bottom: 1px solid var(--line); }
+    .grid3, .chal { grid-template-columns: 1fr; }
+    .cycle { grid-template-columns: 1fr 1fr; }
+    .cycle > div { border-bottom: 1px solid var(--line); }
+    .users { columns: 1; }
+    header.hero { padding: 56px 0 52px; }
+    section { padding: 60px 0; }
+  }
+  @media (max-width: 520px) { .cycle { grid-template-columns: 1fr; } .tb-tiles { grid-template-columns: repeat(3, 1fr); } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="classbar">Unclassified · SpyHack 2026 · Exercise scenario only</div>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top">DOMIN<span>O</span></a>
+    <ul>
+      <li><a href="#problem">Problem</a></li>
+      <li><a href="#demo">Live demo</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#proof">What works</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Civil defence for the 2020s</p>
+    <h1>When the power goes, everything else falls like <em>dominoes</em>.</h1>
+    <p class="lede">Domino lets people on the ground report which services are failing, predicts what will fail next and how soon, and shares that picture between devices when there is no internet, no signal and no grid.</p>
+    <div class="cta">
+      <a class="btn" href="#demo">Break a substation ↓</a>
+      <a class="btn ghost" href="#how">How it works</a>
+    </div>
+    <div class="tags">
+      <span class="tag"><b>NCSC CP6</b> · resilience across a system of systems</span>
+      <span class="tag"><b>Going Dark</b> · works with no internet</span>
+      <span class="tag"><b>Intelligence Evolved</b> · collect, process, analyse, disseminate</span>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="wrap">
+    <p class="eyebrow">The problem</p>
+    <h2>One failure becomes many, and nobody can see it coming.</h2>
+    <p class="sub">Picture a council emergency planner during a storm. A substation goes down. Within hours the water, the phone masts and the hospital's generator are all on borrowed time, and the phones are the first thing to go quiet.</p>
+    <div class="grid3">
+      <div><span class="num">01</span><h3>Everything depends on everything</h3><p>Masts need power. Pumps need power. Hospitals need power, water and fuel. A single failure spreads along those links like falling dominoes.</p></div>
+      <div><span class="num">02</span><h3>Nobody sees across sectors</h3><p>The power company sees its grid and the water company sees its pipes. Nobody sees the one substation that three critical services rely on.</p></div>
+      <div><span class="num">03</span><h3>The tools need the network</h3><p>Shared dashboards and group chats stop working when the masts' batteries run out, which is just when planners need them most.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <p class="eyebrow">Live demo · the real Domino engine, running in your browser</p>
+    <h2>Break something. Watch what follows.</h2>
+    <p class="sub">This is a fictional Manchester with 13 services. Tap a service to report it failed, then drag the clock forward. Every prediction comes from the same engine code that runs offline on the tablet.</p>
+
+    <div class="console">
+      <div class="console-head">
+        <div class="status">
+          <span><span class="dot" style="background:var(--ok)"></span>No internet in use</span>
+          <span id="hdr-devices">Tablet 1 · Control room</span>
+        </div>
+        <span class="clock" id="clock">14:02 · T+0h00</span>
+      </div>
+      <div class="console-body">
+        <div class="map">
+          <div class="hint" id="hint">Tap “Substation North” to report it failed</div>
+          <svg id="graph" viewBox="-40 40 1080 950" role="img" aria-label="Dependency map of 13 services in a fictional Manchester"></svg>
+          <div class="controls">
+            <div class="scrub">
+              <label for="t">Clock</label>
+              <input type="range" id="t" min="0" max="960" step="5" value="0" aria-label="Time since first report, in minutes">
+              <span id="tlabel">+0h00</span>
+            </div>
+            <div class="row">
+              <button class="btn" id="play">▶ Play scenario</button>
+              <button class="btn ghost" id="reset">Reset town</button>
+            </div>
+            <div class="legend">
+              <span><span class="dot" style="background:var(--ok)"></span>Working</span>
+              <span><span class="dot" style="background:var(--warn)"></span>On backup · ring shows time left</span>
+              <span><span class="dot" style="background:var(--fail)"></span>Failed</span>
+              <span>– – either supply is enough</span>
+            </div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="panel">
+            <h4>Four-minute warning · fails next</h4>
+            <ul class="count" id="countdown"></ul>
+          </div>
+          <div class="panel">
+            <h4>Fix this first</h4>
+            <div id="restore"></div>
+          </div>
+          <div class="panel">
+            <h4>Weak spot</h4>
+            <div id="spof"></div>
+          </div>
+          <div class="panel">
+            <h4>Teleprinter</h4>
+            <pre class="tty" id="tty"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="fine">Fictional scenario. The dependencies and backup times are illustrative, not real infrastructure data. Users enter their own services.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>The whole intelligence cycle, with no central server.</h2>
+    <p class="sub">Each step runs on the devices in the field, so the system keeps working when the network does not.</p>
+    <div class="cycle">
+      <div><span class="stage">1 · Collect</span><h3>Report in 3 taps</h3><p>Tap a service, then tap Working, Struggling or Failed. No typing and no account, and it works in airplane mode. Each report is saved on the device straight away.</p></div>
+      <div><span class="stage">2 · Process</span><h3>One shared log</h3><p>Every report is a small, append-only event of about 200 bytes. Logs from different devices merge in any order and always end up the same, so duplicates and late arrivals do no harm.</p></div>
+      <div><span class="stage">3 · Analyse</span><h3>Explainable predictions</h3><p>A rule-based cascade engine works out what fails, when, and why, for example <code>Substation North → Water Pump</code>. It runs in well under a second on the tablet.</p></div>
+      <div><span class="stage">4 · Disseminate</span><h3>Device to device</h3><p>Phones and tablets pass updates directly over Bluetooth and Wi-Fi (Android Nearby Connections) and store them until they meet another device. A laptop base station feeds the control-room dashboard over a hotspot with no internet.</p></div>
+    </div>
+
+    <div class="phone-row">
+      <div>
+        <h3 style="font-size:24px;margin-bottom:6px">Made for a stressed person with no training</h3>
+        <p style="color:var(--muted);margin:0 0 20px">The field app is a big-tile Android app for a tablet in landscape. Anyone can file a report in under five seconds.</p>
+        <ol class="taps">
+          <li><b>Tap the service.</b> Large coloured tiles, with plain names and no jargon.</li>
+          <li><b>Tap what you see.</b> Working, Struggling or Failed. You can say whether the backup is running and pick a quick note such as “flooded” or “no fuel”.</li>
+          <li><b>See what happens next.</b> “Water pump failed. Hospital loses water in about 3 hours. Fix this first.” The report reaches other devices as soon as one is nearby.</li>
+        </ol>
+      </div>
+      <div class="tablet" aria-hidden="true">
+        <div class="tb-bar"><span>DOMINO · Tablet 1</span><span>Offline · 1 nearby · synced 12s ago</span></div>
+        <div class="tb-tiles">
+          <div style="background:var(--fail)">Substation North<small>Failed</small></div>
+          <div style="background:var(--ok)">Substation South<small>Working</small></div>
+          <div style="background:var(--warn)">Telephone Exchange<small>1h 58m</small></div>
+          <div style="background:var(--fail)">Water Pump<small>Failed</small></div>
+          <div style="background:var(--warn)">Water Tower<small>2h 58m</small></div>
+          <div style="background:var(--warn)">Mobile Mast A<small>3h 58m</small></div>
+          <div style="background:var(--warn)">City Hospital<small>14h 58m</small></div>
+          <div style="background:#59625a">Care Home<small>Old report</small></div>
+        </div>
+        <div class="tb-toast">✓ Saved. Will send to other devices when nearby · Undo</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="challenges">
+  <div class="wrap">
+    <p class="eyebrow">Why it fits</p>
+    <h2>One build, three challenges.</h2>
+    <p class="sub">Domino works on the problem NCSC describes and keeps working when the network is gone.</p>
+    <div class="chal">
+      <div><span class="k">Main · NCSC CP6</span><h3>Resilience across a system of systems</h3><p>Domino maps how services depend on each other, puts a time on every knock-on failure, and flags the shared components that many critical services rely on. It treats a cascade like a natural disaster that spreads over time.</p></div>
+      <div><span class="k">Side · Going Dark</span><h3>No internet, no signal, no grid</h3><p>Reporting, prediction and sharing all happen on the devices. Updates are passed device to device and kept until delivered, so no central server is needed.</p></div>
+      <div><span class="k">Side · Intelligence Evolved</span><h3>Every stage of the cycle</h3><p>Collect: field reports and heartbeats. Process: merge and de-duplicate. Analyse: cascade engine and weak-spot finder. Disseminate: the mesh and the dashboard.</p></div>
+      <div><span class="k">Theme · A Blast from the Past</span><h3>What survives when the lights go out?</h3><p>Cold War civil defence asked how to keep a country running after the grid fails. Domino asks the same question for a world that runs on phones. The countdown board is named after the four-minute warning.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="proof">
+  <div class="wrap">
+    <p class="eyebrow">What works today</p>
+    <h2>Tested on real hardware, not just in a slide.</h2>
+    <p class="sub">Built in a day at SpyHack 2026. Here is what we have checked and what comes next.</p>
+    <div class="proof">
+      <div>
+        <div class="stat"><span class="n">46</span><span class="l">automated tests passing: 24 for the engine, 3 for the scenario and 19 for the field app</span></div>
+        <div class="stat"><span class="n">1</span><span class="l">engine, written once in TypeScript and shared by the tablet, the dashboard and this page</span></div>
+        <div class="stat" style="border-color:var(--warn)"><span class="n">&lt;200</span><span class="l">bytes per report, small enough to pass from device to device over a weak link</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Field test · Samsung Galaxy Tab A7, Android 12</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>First launch: device name, permissions and Bluetooth prompts</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Report in 3 taps, with countdowns and “Fix this first”</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Airplane mode: the app shows Offline and keeps working</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Kill and reopen the app: no reports lost, sync resumes</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>LAN sync to the base station, with the “Received from Phone 1” toast</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Reports made while the base station was down arrive when it comes back</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Demo reset spreads to every device</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Nearby Connections: advertising and discovery start</td><td class="res ok">✓ pass</td></tr>
+          <tr><td>Two-device sync over the Nearby radio</td><td class="res next">→ next</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="users">
+  <div class="wrap">
+    <p class="eyebrow">Who it is for</p>
+    <h2>Built first for the council planner in a storm.</h2>
+    <p class="sub">The same tool also helps anyone who has to keep services running when the network is down.</p>
+    <ul class="users">
+      <li><b>Local councils and emergency planners</b>What is down, what goes next and what to fix first, after a storm, flood or power cut.</li>
+      <li><b>Utility operators</b>How a failure in power spreads into water and telecoms, across company boundaries.</li>
+      <li><b>Hospitals and care providers</b>How long until power, water or supplies run out, and which dependency is the weakest.</li>
+      <li><b>Responders and volunteer groups</b>A shared picture for teams on the ground with no signal.</li>
+      <li><b>Remote and low-connectivity places</b>Islands, rural areas and event sites, where losing signal is normal.</li>
+      <li><b>Exercises and cyber resilience</b>What-if drills to find weak points before a real incident, whether the cause is a storm or an attack.</li>
+    </ul>
+  </div>
+</section>
+
+<section style="border-bottom:0">
+  <div class="wrap">
+    <div class="honest"><span class="mono">BE ADVISED</span><p>The Manchester scenario is fictional. The services, dependencies and backup times are illustrative and are not real infrastructure data. What we built is the method and a working offline tool, and users enter their own services.</p></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" style="display:block">
+    <p class="closing">Civil defence for the 2020s: what survives when the lights go out.</p>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px">
+      <span class="mono">DOMINO · Team CrackedEngineers · SpyHack 2026</span>
+      <span>Field app: Capacitor + React + Kotlin · Engine: TypeScript · Dashboard: React</span>
+    </div>
+  </div>
+</footer>
+
+<script src="engine.js"></script>
+<script>
+(() => {
+  const D = window.Domino;
+  const S = D.scenario;
+  const byId = Object.fromEntries(S.nodes.map(n => [n.id, n]));
+  const MIN = 60000;
+  const NOW = Date.UTC(2026, 0, 15, 14, 2); // 14:02, the moment of the first report
+  const SECTOR = { power: "POWER", telecoms: "TELECOMS", water: "WATER", health: "HEALTH", transport: "TRANSPORT", fuel: "FUEL", gov: "GOV" };
+  const COL = { working: "#3fd47f", struggling: "#ffb21e", failed: "#ff4a3a" };
+
+  const failed = new Set();
+  let tMin = 0;
+  let playing = null;
+
+  const $ = id => document.getElementById(id);
+  const svg = $("graph");
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+
+  const hhmm = ms => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+  const dur = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60); return h + "h " + String(m % 60).padStart(2, "0") + "m"; };
+  const plus = m => "+" + Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0");
+  const chain = ids => ids.map(i => byId[i].name).join(" → ");
+
+  // ---- static drawing ----
+  const defs = el("defs", {}, svg);
+  for (const [k, c] of [["n", "#3a4637"], ["c", "#7a2b23"]]) {
+    const m = el("marker", { id: "ar-" + k, viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: c }, m);
+  }
+  const R = 30;
+  const edges = [];
+  const gEdges = el("g", {}, svg);
+  for (const n of S.nodes) for (const g of n.dependsOn) for (const m of g.anyOf) {
+    const a = byId[m].position, b = n.position;
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+    const ux = dx / L, uy = dy / L;
+    const line = el("line", {
+      x1: a.x + ux * (R + 4), y1: a.y + uy * (R + 4), x2: b.x - ux * (R + 8), y2: b.y - uy * (R + 8),
+      class: "edge" + (g.anyOf.length > 1 ? " or" : ""), "marker-end": "url(#ar-n)"
+    }, gEdges);
+    edges.push({ line, from: m });
+  }
+  const nodes = {};
+  const gNodes = el("g", {}, svg);
+  for (const n of S.nodes) {
+    const { x, y } = n.position;
+    const g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": n.name }, gNodes);
+    el("circle", { cx: x, cy: y, r: R + 9, fill: "none", stroke: "#1f271e", "stroke-width": 5 }, g);
+    const ring = el("circle", { cx: x, cy: y, r: R + 9, fill: "none", stroke: COL.struggling, "stroke-width": 5, transform: `rotate(-90 ${x} ${y})`, "stroke-linecap": "round" }, g);
+    const C = 2 * Math.PI * (R + 9);
+    ring.style.strokeDasharray = C; ring.style.strokeDashoffset = C;
+    const core = el("circle", { class: "core", cx: x, cy: y, r: R, fill: COL.working, stroke: "#0a0d0b", "stroke-width": 3 }, g);
+        const lab = el("text", { x, y: y + R + 36, "text-anchor": "middle" }, g);
+    lab.textContent = n.name;
+    const sec = el("text", { x, y: y + R + 58, "text-anchor": "middle", class: "sector" }, g);
+    sec.textContent = SECTOR[n.sector] + (n.bufferMinutes ? " · " + (n.bufferLabel || "backup") + " " + (n.bufferMinutes % 60 ? n.bufferMinutes + "m" : n.bufferMinutes / 60 + "h") : "");
+    const toggle = () => { failed.has(n.id) ? failed.delete(n.id) : failed.add(n.id); stop(); render(); };
+    g.addEventListener("click", toggle);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    nodes[n.id] = { core, ring, C };
+  }
+
+  // Static weak-spot analysis straight from the engine.
+  const spof = D.singlePointsOfFailure(S)[0];
+  $("spof").innerHTML = `<p class="callout"><span class="big">${spof.dependentCriticalCount}</span><b>critical services rely on ${byId[spof.nodeId].name}.</b> It is a single point of failure: ${spof.dependents.map(i => byId[i].name).join(", ")}.</p>`;
+
+  // ---- dynamic ----
+  function predictions() {
+    const state = {};
+    for (const n of S.nodes) state[n.id] = failed.has(n.id) ? { status: "failed", reportedAt: NOW, confidence: 1 } : { status: "working", confidence: 1 };
+    return { state, pred: D.computeCascade(S, state, NOW) };
+  }
+
+  function render() {
+    const { state, pred } = predictions();
+    const T = NOW + tMin * MIN;
+    $("clock").textContent = hhmm(T) + " · T" + plus(tMin);
+    $("tlabel").textContent = plus(tMin);
+    $("t").value = tMin;
+    $("hint").style.display = failed.size ? "none" : "";
+
+    const statusAt = p => p.failAt === undefined ? "working" : p.failAt <= T ? "failed" : "struggling";
+    for (const n of S.nodes) {
+      const p = pred[n.id], s = statusAt(p), v = nodes[n.id];
+      v.core.setAttribute("fill", COL[s]);
+      let frac = 0;
+      if (s === "struggling" && n.bufferMinutes) frac = Math.min(1, (p.failAt - T) / (n.bufferMinutes * MIN));
+      v.ring.style.strokeDashoffset = v.C * (1 - frac);
+    }
+    for (const e of edges) {
+      const p = pred[e.from], cut = p.failAt !== undefined && p.failAt <= T;
+      e.line.classList.toggle("cut", cut);
+      e.line.setAttribute("marker-end", cut ? "url(#ar-c)" : "url(#ar-n)");
+    }
+
+    // Countdown board: what is still standing but predicted to fail.
+    const upcoming = S.nodes.filter(n => pred[n.id].failAt !== undefined && pred[n.id].failAt > T)
+      .sort((a, b) => pred[a.id].failAt - pred[b.id].failAt);
+    $("countdown").innerHTML = upcoming.length
+      ? upcoming.slice(0, 6).map(n => { const p = pred[n.id]; return `<li><span>${n.name}</span><span class="t">${dur((p.failAt - T) / MIN)}</span><span class="why">${chain(p.cause)}${n.bufferLabel ? " · on " + n.bufferLabel : ""}</span></li>`; }).join("")
+        + (upcoming.length > 6 ? `<li><span class="why">+ ${upcoming.length - 6} more</span></li>` : "")
+      : `<p class="empty">${failed.size ? "Nothing else is predicted to fail." : "All services working. Nothing predicted to fail."}</p>`;
+
+    // Restoration planner from the engine.
+    const plan = D.restorationPlan(S, state, NOW).filter(r => r.servicesSaved > 0);
+    $("restore").innerHTML = plan.length
+      ? `<p class="callout"><span class="big">${plan[0].servicesSaved}</span><b>services saved by fixing ${byId[plan[0].nodeId].name} now</b> (within 12 hours)${plan[1] ? `. Next best: ${byId[plan[1].nodeId].name}, which saves ${plan[1].servicesSaved}.` : "."}</p>`
+      : `<p class="empty">${failed.size ? "No single repair prevents further failures." : "Report a failure to see which repair helps most."}</p>`;
+
+    // Teleprinter: everything that has happened by the current clock.
+    const happened = S.nodes.filter(n => pred[n.id].failAt !== undefined && pred[n.id].failAt <= T)
+      .sort((a, b) => pred[a.id].failAt - pred[b.id].failAt || failed.has(b.id) - failed.has(a.id) || pred[a.id].cause.length - pred[b.id].cause.length);
+    const lines = [`<span class="m">${hhmm(NOW - 60 * MIN)}  ALL STATIONS REPORTING · TOWN NORMAL</span>`];
+    for (const n of happened) {
+      const p = pred[n.id];
+      lines.push(failed.has(n.id)
+        ? `<span class="r">${hhmm(p.failAt)}  ${n.name.toUpperCase()} REPORTED FAILED · TABLET 1</span>`
+        : `<span class="a">${hhmm(p.failAt)}  ${n.name.toUpperCase()} LOST · VIA ${chain(p.cause.slice(0, -1)).toUpperCase()}</span>`);
+    }
+    if (failed.size && !upcoming.length) lines.push(`<span class="g">${hhmm(T)}  CASCADE COMPLETE · NO FURTHER FAILURES PREDICTED</span>`);
+    const tty = $("tty");
+    tty.innerHTML = lines.join("\n");
+    tty.scrollTop = tty.scrollHeight;
+  }
+
+  function stop() { if (playing) { clearInterval(playing); playing = null; $("play").textContent = "▶ Play scenario"; } }
+
+  $("t").addEventListener("input", e => { stop(); tMin = +e.target.value; render(); });
+  $("reset").addEventListener("click", () => { stop(); failed.clear(); tMin = 0; render(); });
+  $("play").addEventListener("click", () => {
+    if (playing) return stop();
+    if (!failed.size) failed.add(spof.nodeId);
+    if (tMin >= 960) tMin = 0;
+    $("play").textContent = "❚❚ Pause";
+    playing = setInterval(() => { tMin = Math.min(960, tMin + 5); render(); if (tMin >= 960) stop(); }, 45);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
