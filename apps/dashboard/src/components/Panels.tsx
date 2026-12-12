@@ -5,6 +5,7 @@ import type { NodeId, Prediction } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, countdown, nameOf } from "../format";
+import { buildReports, GRADE } from "../data/reports";
 import { STATUS_COLOR } from "./Graph";
 
 type P = { view: DominoView };
@@ -32,6 +33,20 @@ export function OverviewPanel({ view, onSelect, onFix }: P & { onSelect: (id: No
 
       {down.length > 0 && (
         <p className="down-now"><span>Down now</span> {down.map(({ n }) => n.name).join(" · ")}</p>
+      )}
+
+      {view.silence.length > 0 && (
+        <div className="no-contact">
+          <span className="q">?</span>
+          <div>
+            <p className="nc-k">No contact · possibly failed <i>(inference)</i></p>
+            {view.silence.map((q) => (
+              <p key={q.deviceId}>
+                <b>{q.deviceName.split(",")[0]} silent {silentFor(q.silentForMs)}</b> · {q.area.map((id) => nameOf(scenario, id)).join(", ")}
+              </p>
+            ))}
+          </div>
+        </div>
       )}
 
       {fix && (
@@ -130,13 +145,39 @@ export function RiskPanel({ view, selected, onSelect }: P & { selected: NodeId |
   );
 }
 
-/** Restore lens: what to fix first (stretch, Phase 4). */
-export function RestorePanel({ view, onSelect }: P & { onSelect: (id: NodeId) => void }) {
+/** "45s" / "4 min" for how long a device has been quiet. */
+export const silentFor = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60_000)} min`);
+
+const HORIZON = 12 * 60 * 60_000;
+const failingWithin = (preds: Record<NodeId, Prediction>, now: number) =>
+  Object.values(preds).filter((p) => p.failAt !== undefined && p.failAt - now <= HORIZON).length;
+
+/** Restore lens: what to fix first, and a Before / After toggle for the top repair. */
+export function RestorePanel({ view, real, onSelect, after, setAfter }: P & {
+  real: DominoView; onSelect: (id: NodeId) => void; after: boolean; setAfter: (on: boolean) => void;
+}) {
   const { scenario, restoration } = view;
+  const top = real.restoration[0];
+  const before = failingWithin(real.predictions, real.now);
+  const afterN = failingWithin(real.predictionsAfterFix, real.now);
   return (
     <section className="panel">
       <h2>Fix This First</h2>
       {restoration.length === 0 && <p className="muted">Nothing to repair.</p>}
+      {top && (
+        <>
+          <div className="ba">
+            <button className={!after ? "on" : ""} onClick={() => setAfter(false)}>Now</button>
+            <button className={after ? "on ok" : ""} onClick={() => setAfter(true)}>After repairing {nameOf(scenario, top.nodeId)}</button>
+          </div>
+          <div className="ba-sum">
+            <div className="bad"><b>{before}</b>now</div>
+            <span className="arrow">→</span>
+            <div className="good"><b>{afterN}</b>after repair</div>
+            <p>services down or failing within 12 h</p>
+          </div>
+        </>
+      )}
       <ul className="rows">
         {restoration.map((r, i) => (
           <li key={r.nodeId} className="click" onClick={() => onSelect(r.nodeId)}>
@@ -150,10 +191,13 @@ export function RestorePanel({ view, onSelect }: P & { onSelect: (id: NodeId) =>
   );
 }
 
-export function LensPanel({ view, lens, selected, onSelect, onFix }: P & { lens: Lens; selected: NodeId | null; onSelect: (id: NodeId) => void; onFix: (id: NodeId) => void }) {
+export function LensPanel({ view, real, lens, selected, onSelect, onFix, after, setAfter }: P & {
+  real: DominoView; lens: Lens; selected: NodeId | null; onSelect: (id: NodeId) => void; onFix: (id: NodeId) => void;
+  after: boolean; setAfter: (on: boolean) => void;
+}) {
   if (lens === "cascade") return <CascadePanel view={view} selected={selected} />;
   if (lens === "risk") return <RiskPanel view={view} selected={selected} onSelect={onSelect} />;
-  if (lens === "restore") return <RestorePanel view={view} onSelect={onSelect} />;
+  if (lens === "restore") return <RestorePanel view={view} real={real} onSelect={onSelect} after={after} setAfter={setAfter} />;
   return <OverviewPanel view={view} onSelect={onSelect} onFix={onFix} />;
 }
 
@@ -174,14 +218,11 @@ export function DevicesBadge({ view }: P) {
 
 const STATUS_WORD: Record<string, string> = { failed: "Not working", struggling: "Problems", working: "OK" };
 
-/** The last few things that came in from the field. Newest first. */
+/** The last few things that came in from the field. Newest first, with source grading and photos. */
 export function LatestReports({ view }: P) {
   const names = new Map<string, string>();
   for (const e of view.events) if (e.kind === "heartbeat") names.set(e.deviceId, e.deviceName.split(",")[0]);
-  const items = [...view.events]
-    .filter((e) => e.kind === "report" || e.kind === "restored" || e.kind === "reset")
-    .sort((a, b) => b.ts - a.ts || (a.id < b.id ? 1 : -1))
-    .slice(0, 5);
+  const items = buildReports(view.events).reverse().slice(0, 5);
   return (
     <section className="panel latest">
       <h2>Latest reports</h2>
@@ -189,16 +230,18 @@ export function LatestReports({ view }: P) {
       <ul className="feed">
         {items.map((e) => {
           const who = names.get(e.deviceId) ?? e.deviceId;
-          const age = ago(view.now - e.ts);
-          if (e.kind === "reset") return <li key={e.id}><span className="when">{age}</span><b>Scenario reset</b> <i>{who}</i></li>;
-          const status = e.kind === "restored" ? "fixed" : e.status;
-          const word = e.kind === "restored" ? "Fixed" : STATUS_WORD[e.status];
+          const status = e.kind === "restored" ? "fixed" : e.status!;
+          const word = e.kind === "restored" ? "Fixed" : STATUS_WORD[e.status!];
+          const g = e.details?.howKnown ? GRADE[e.details.howKnown] : undefined;
+          const hazards = e.details?.hazards?.join(", ");
           return (
-            <li key={e.id}>
-              <span className="when">{age}</span>
+            <li key={e.id} className={e.photo ? "has-photo" : ""}>
+              {e.photo && <img className="thumb" src={e.photo} alt="" />}
+              <span className="when">{ago(view.now - e.ts)}</span>
               <b>{nameOf(view.scenario, e.nodeId)}</b> <span className={`st st-${status}`}>{word}</span>
-              {e.kind === "report" && e.backupRunning ? <span className="muted"> · on backup</span> : null}
-              <i>{who}{e.kind === "report" && e.note ? ` · “${e.note}”` : ""}</i>
+              {e.backupRunning ? <span className="muted"> · on backup</span> : null}
+              {g && <span className={`grade ${g.cls}`}>{g.label}</span>}
+              <i>{who}{hazards ? ` · ${hazards}` : e.note ? ` · “${e.note}”` : ""}</i>
             </li>
           );
         })}

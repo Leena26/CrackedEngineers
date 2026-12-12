@@ -105,8 +105,13 @@ function broadcast() {
 wss.on("connection", (ws) => ws.send(JSON.stringify({ type: "log", events })));
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Domino base station on port ${PORT}`);
+  const ips = [];
   for (const [name, addrs] of Object.entries(os.networkInterfaces()))
-    for (const a of addrs ?? [])
-      if (a.family === "IPv4" && !a.internal) console.log(`  http://${a.address}:${PORT}/health   (${name})`);
+    for (const a of addrs ?? []) if (a.family === "IPv4" && !a.internal) ips.push({ name, url: `http://${a.address}:${PORT}` });
+  const line = "=".repeat(62);
+  console.log(`\n${line}\n  DOMINO BASE STATION  ·  port ${PORT}  ·  ${events.length} events loaded\n${line}`);
+  if (!ips.length) console.log("  No network found. Join the phone hotspot, then restart.");
+  for (const { name, url } of ips) console.log(`  TABLET CONTROL ROOM ADDRESS:  ${url}      (${name})`);
+  console.log(`  Dashboard on this laptop:     http://localhost:${PORT}`);
+  console.log(`${line}\n`);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { whatIf, type NodeId } from "@domino/engine";
 import { useDominoState, useInternetCheck } from "./data/useDominoState";
+import { isReplay } from "./data/reports";
 import { Graph } from "./components/Graph";
 import { Crest } from "./components/Crest";
 import { ChecksPanel, DevicesBadge, LatestReports, LensPanel, StagesStrip, WhatIfPanel } from "./components/Panels";
@@ -25,15 +26,18 @@ export default function App() {
   const [whatIfOn, setWhatIfOn] = useState(initialBreak.length > 0);
   const [broken, setBroken] = useState<NodeId[]>(initialBreak);
   // What-if never changes the real state: it only swaps the predictions shown.
+  const [lens, setLensState] = useState<Lens>(lensFromHash);
+  // Restore lens Before / After: show the map as if the top repair were done now.
+  const [after, setAfter] = useState(new URLSearchParams(location.search).has("after"));
   const view = useMemo(
     () => (whatIfOn && broken.length
       ? { ...live, predictions: whatIf(live.scenario, live.state, broken, live.now) }
-      : live),
-    [live, whatIfOn, broken],
+      : lens === "restore" && after ? { ...live, predictions: live.predictionsAfterFix } : live),
+    [live, whatIfOn, broken, lens, after],
   );
+  const replay = isReplay(live.events);
   const exitWhatIf = () => { setWhatIfOn(false); setBroken([]); };
   const internet = useInternetCheck();
-  const [lens, setLensState] = useState<Lens>(lensFromHash);
   const [selected, setSelected] = useState<NodeId | null>(null);
 
   useEffect(() => {
@@ -64,6 +68,7 @@ export default function App() {
         </div>
         <div className="badges">
           <DevicesBadge view={live} />
+          {replay && <span className="badge replay">▶ REPLAY · recorded scenario</span>}
           {view.source === "mock" && <span className="badge mock">Mock data</span>}
           {view.source === "live" && (
             <span className={`badge ${view.connected ? "live" : "down"}`}>
@@ -98,7 +103,7 @@ export default function App() {
             ) : (
               <>
               <ChecksPanel view={view} />
-              <LensPanel view={view} lens={lens} selected={selected}
+              <LensPanel view={view} real={live} lens={lens} selected={selected} after={after} setAfter={setAfter}
                 onSelect={(id) => { setSelected(id); if (lens === "overview") setLens("cascade"); }}
                 onFix={(id) => { setSelected(id); setLens("restore"); }} />
               </>

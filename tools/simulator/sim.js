@@ -6,6 +6,8 @@
 //   npm run sim -- --script healthy                          reset to an all-green town
 //   npm run sim -- --script restore                          Substation North restored
 //   npm run sim -- --script substation --backdate 45         reports 45 min old (decay test)
+//   npm run sim -- --script details                          reports with photo, GPS, source grading
+//   npm run sim -- --script substation --once                devices go silent after (Silence as Signal)
 //
 // Options: --url http://host:8080 (default localhost:8080)  --speed 2 (2x faster)
 //          --heartbeat 5 (seconds)  --once (exit after the script)  --dry-run (print, send nothing)
@@ -51,7 +53,11 @@ function makeEvent(dev, partial, ts) {
   const base = { id: `${dev.deviceId}:${dev.seq}`, deviceId: dev.deviceId, seq: dev.seq, ts };
   if (partial.kind === "reset") return { ...base, kind: "reset", scenarioId: scenario.id };
   if (partial.kind === "heartbeat") return { ...base, kind: "heartbeat", deviceName: dev.deviceName, area: dev.area };
-  return { ...base, ...labelReplay(partial, REPLAY) };
+  // "$prev": a follow-up that adds details to this device's previous report (tablet's detailsFor).
+  const p = partial.detailsFor === "$prev" ? { ...partial, detailsFor: dev.lastReportId } : partial;
+  const e = { ...base, ...labelReplay(p, REPLAY) };
+  if (e.kind === "report" && !e.detailsFor) dev.lastReportId = e.id;
+  return e;
 }
 
 async function sync(dev) {
@@ -97,7 +103,7 @@ function emit(dev, partial, ts = Date.now()) {
   return sync(dev);
 }
 
-const heartbeatAll = () => Promise.all(devices.map((d) => emit(d, { kind: "heartbeat" })));
+const heartbeatAll = (ts) => Promise.all(devices.map((d) => emit(d, { kind: "heartbeat" }, ts ?? Date.now())));
 
 async function main() {
   log(`Domino simulator · ${devices.length} device(s) · script "${SCRIPT}"${REPLAY ? " · REPLAY" : ""}${BACKDATE_MS ? ` · backdated ${args.backdate} min` : ""} · ${DRY ? "dry run" : URL_}`);
@@ -105,7 +111,7 @@ async function main() {
 
   const start = Date.now();
   await heartbeatAll();
-  const hb = ONCE ? null : setInterval(heartbeatAll, HEARTBEAT_S * 1000);
+  const hb = ONCE ? null : setInterval(() => heartbeatAll(), HEARTBEAT_S * 1000);
 
   const t0 = Date.now() - BACKDATE_MS;
   for (const s of steps) {
@@ -114,7 +120,10 @@ async function main() {
     if (wait > 0 && !DRY) await new Promise((r) => setTimeout(r, wait));
     const dev = devices[s.device % devices.length];
     // Keep script order in ts even when backdated: offset from a fixed backdated start.
-    await emit(dev, s.event, t0 + (Date.now() - start));
+    const ts = t0 + (Date.now() - start);
+    await emit(dev, s.event, ts);
+    // A reset drops earlier heartbeats from the active log: say hello again (stamped after it) so names/areas stay known.
+    if (s.event.kind === "reset") await heartbeatAll(ts + 1);
   }
 
   // Flush anything still queued (base station was down for a moment).
