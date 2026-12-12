@@ -95,10 +95,11 @@ export function ReportSheet(props: {
   onRestored: () => void;
   onClose: () => void;
   onShowReports: () => void;
+  nameOf?: (id: string) => string;
 }) {
   const [filed, setFiled] = useState<Status3 | "fixed" | null>(null);
   const { node, ctx } = props;
-  const s = plainStatus(props.state, props.pred, props.now, undefined, node.bufferLabel);
+  const s = plainStatus(props.state, props.pred, props.now, props.nameOf, node.bufferLabel);
   const time = new Date(props.now).toTimeString().slice(0, 5);
 
   function send(st: Status3 | "fixed") {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { computeCascade, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
+import { activeEvents, computeCascade, deriveState, type DominoEvent, type NodeId, type NodeState, type PredictionMap, type Scenario, type StateMap } from "@domino/engine";
 import type { Runtime } from "./lib/runtime";
 import { Crest, ReportSheet, ServiceRow, useLongPress, type FormContext } from "./ui/components";
 import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/reports";
@@ -280,7 +280,8 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
 
   const titlePress = useLongPress(() => setMenu(true));
   const me = store.identity.deviceId;
-  const newCount = store.events.filter(
+  // only reports since the last demo reset count as new
+  const newCount = activeEvents(store.events).filter(
     (e) => (e.kind === "report" || e.kind === "restored") && e.deviceId !== me && (store.received.get(e.id)?.at ?? 0) > seenAt,
   ).length;
 
@@ -357,6 +358,7 @@ export function App({ rt, scenario }: { rt: Runtime; scenario: Scenario }) {
           pred={preds[selected]}
           now={now}
           ctx={formContext(selected)}
+          nameOf={(id) => nodeById.get(id)?.name ?? id}
           onShowReports={() => { setLog({ onlyNode: selected }); setSelected(null); setSeenAt(Date.now()); }}
           onReport={(s) => file(selected, s)}
           onRestored={() => restore(selected)}
