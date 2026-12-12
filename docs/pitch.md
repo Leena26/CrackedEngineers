@@ -2,14 +2,14 @@
 
 > **Resilience across a system of systems, even when the systems that would warn you have failed too.**
 > Field reports in, cascade predictions out, shared device-to-device with no internet.
-> Main challenge: **NCSC Problem Book CP6, "How do we build resilience across a 'system of systems'?"** Also entered for Going Dark, Intelligence Evolved, No Time to Lie and Most On-Theme (multi-track entry to be confirmed with the organisers).
+> Main challenge: **NCSC Problem Book CP6, "How do we build resilience across a 'system of systems'?"** Also entered for Going Dark, Intelligence Evolved and Most On-Theme (multi-track entry to be confirmed with the organisers).
 
 Every part of this pitch answers CP6. The other tracks are ways Domino does that, not separate stories.
 
 ---
 
 ## 1. The problem: CP6 in plain words (say this first)
-
+◊
 CP6 sits in the NCSC's cyber-physical chapter, which covers critical national infrastructure and the operational technology that runs it. Our reading of the problem:
 
 - **No service stands alone.** Mobile masts need power. The grid needs telecoms to be controlled. Hospitals need power, water and transport. Together they form a *system of systems*.
@@ -61,23 +61,34 @@ We use the four standard cyber-resilience goals: **anticipate, withstand, recove
 
 ---
 
-## 4. Demo script (3 minutes, resilience as the through-line)
+## 4. Demo script (under 5 minutes, resilience as the through-line)
 
-Each beat names the resilience goal it proves. Say the line in *italics*.
+Each beat names the resilience goal and the CP6 ask it proves. Say the line in *italics*. Read every number off the screen, not from memory.
 
-| # | Time | Do | Resilience goal | Say |
+**Before you start**
+- Dashboard open on the **Overview** lens, with `?silence=30` in the URL so Silence as Signal shows after 30 seconds, not 3 minutes. Say so if asked.
+- Tablet and phone running the app, paired over the mesh, location on, both on the healthy town.
+- Airplane mode turns Bluetooth and Wi-Fi off on Android. Turn them back on with airplane mode still on, so the mesh and the hotspot LAN keep working.
+- Rehearse once end to end. If you run long, cut in the order at the bottom of this section.
+
+| # | Time | Do | Goal · CP6 ask | Say |
 |---|---|---|---|---|
-| 1 | 0:00–0:20 | Title slide | Problem | *"CP6 asks how to make a system of systems resilient. Power, telecoms, water and hospitals all depend on each other. When one goes, the rest follow, and the networks you'd use to coordinate go with them."* |
-| 2 | 0:20–0:35 | Dashboard: healthy fictional Manchester. Point at **Single Points of Failure** | Anticipate | *"Before anything breaks, Domino shows the hidden weak point: nine critical services rest on one substation."* |
-| 3 | 0:35–0:45 | Airplane mode on the tablet, on camera | Withstand | *"Now we lose the network, as you would in the real thing."* |
-| 4 | 0:45–1:25 | Tablet: **Substation North → Not working**. REPORTED stamp, photo, GPS, *How do you know? → I can see it myself*. The domino ripple runs. Open a knock-on service: gauge and **Why?** chain | Withstand | *"One field report, and the tablet works out what fails next and when: the water pump stops now, the care home in an hour, the phone exchange in 2, the water tower in 3. It shows why, and how much backup is left. All on the device."* |
-| 5 | 1:25–1:45 | The phone shows the toast and the same ripple. The tablet shows **✓ Phone 1** | Withstand | *"It reached the phone by Bluetooth with no internet, and the reporter knows it arrived."* |
-| 6 | 1:45–2:15 | Dashboard: **Four-Minute Warning**, **Fix This First** (read the number off the screen), **What-if** on the Telephone Exchange | Recover | *"The control room doesn't just see damage. It sees the order to fix things that saves the most services."* |
-| 7 | 2:15–2:35 | **Request a check** on Substation South. Phone: **Check now**, report second-hand. It shows **Unverified**, hatched | Adapt | *"We task the field, and we don't let one rumour cascade: second-hand stays unverified until it's confirmed."* |
-| 8 | 2:35–2:50 | **SITREP** on the dashboard; **Go there** on the phone | Recover | *"A situation report every device produces identically, and an arrow to the fault with no maps and no signal."* |
-| 9 | 2:50–3:00 | Close | Whole of CP6 | *"Resilience across a system of systems means seeing the dependencies, anticipating the cascade, and still working when the networks don't. That's Domino: civil defence for the 2020s."* |
+| 1 | 0:00–0:25 | Title slide | Problem | *"CP6 asks how to make a system of systems resilient. Power, telecoms, water and hospitals all depend on each other. When one goes, the rest follow over hours, and the networks you'd use to coordinate go with them."* |
+| 2 | 0:25–0:55 | Dashboard **Overview**: healthy fictional Manchester. Point at a power → telecoms link, then **City Hospital** (two supplies), then the **Telephone Exchange** battery | Anticipate · *model dependencies* | *"CP6's first ask is to model how systems depend on each other. Every service knows what it needs. The hospital is fed by Substation North **or** South, so it survives one going down. And every service has a backup: the phone exchange has a battery that lasts two hours. So failures spread over hours, not seconds."* |
+| 3 | 0:55–1:15 | **Risk** lens: **Single Points of Failure** | Anticipate · *many systems relying on one component* | *"Before anything breaks, Domino finds the hidden weak point: nine of the twelve other critical services rest on Substation North. No single operator sees that."* |
+| 4 | 1:15–1:25 | Airplane mode on the tablet and phone, on camera. Point at the dashboard's **No internet in use · LAN only** | Withstand | *"Now we lose the network, as you would in the real thing."* |
+| 5 | 1:25–2:05 | Tablet: **Substation North → Not working** on Form CD-1. **REPORTED** stamp. Details: photo, GPS, *How do you know? → I can see it myself*, a hazard. The domino ripple runs. Open the **Telephone Exchange**: backup gauge and **Why?** chain | Withstand · *knock-on risk* | *"One field report, on a form that follows METHANE, the emergency services' checklist. The tablet works out what fails next and when: the water pump now, the care home in an hour, the phone exchange in two. And it shows why: Substation North, then the exchange, then the mobile mast. No black box, all on the device."* |
+| 6 | 2:05–2:25 | Phone shows the toast and the same ripple. Tablet shows **✓ Phone 1**. Dashboard shows **Reached 2 of 3 devices** and a new line on the **teleprinter** | Withstand | *"It reached the phone by Bluetooth with no internet, and the reporter can see it arrived. The control room's teleprinter has it too."* |
+| 7 | 2:25–3:05 | Dashboard **Overview**: **Four-Minute Warning**. **Restore** lens: **Fix This First**, read the number, toggle **Now** → **After repairing …**. Then **What-if** on the Telephone Exchange, and exit | Recover · *learn from disaster cascades* | *"CP6's third ask is to learn from natural-disaster cascades. We use two standard ideas from that research: how long each service lasts on its backup, and repairing first whatever saves the most services. Fix this one thing and you save N services in the next 12 hours: here's before, here's after. And a storm or a cyber attack on a substation's control system cascades in exactly the same way, so this is cyber resilience planning too."* |
+| 8 | 3:05–3:25 | Dashboard: select **Substation South** → **Request a check from the field**. Phone: the task appears, **Check now** → **OK**, *I can see it myself*. The dashboard shows the check as answered | Recover | *"The control room can task the field: go and check Substation South. The request travels over the mesh like a report, someone on site answers, and it shows as answered on every device."* |
+| 9 | 3:25–3:45 | Turn the phone **off**. Tablet: **Say what you see** → *"Telephone exchange is down, I can see it."* Its row shows **Learned: lasts ~…, not 2 h** | Adapt | *"I've just turned the phone off. We'll come back to it. Voice reports work with no internet. The exchange failed sooner than its battery should have allowed, so Domino learns: it lasts about this long, not two hours. Every device learns the same thing from the same log."* |
+| 10 | 3:45–4:05 | Dashboard: **Phone 1 silent** in Silence as Signal. Open **SITREP** | Recover | *"The phone that went quiet is itself evidence: the services it reported on are flagged as possibly failed. And one tap gives a situation report you can read out over a radio, identical on every device."* |
+| 11 | 4:05–4:25 | Tablet: **Go there** on the Substation North report. Then **It's been fixed** on Substation North. The knock-ons clear on the dashboard | Recover | *"An arrow and a distance to the fault, with no maps and no signal. The crew fixes it, files 'fixed', and everything downstream clears."* |
+| 12 | 4:25–4:40 | Close | Whole of CP6 | *"In the Cold War, Royal Observer Corps posts reported from the field because the networks were expected to fail. Domino is that idea today: see the dependencies, anticipate the cascade, and keep working when the networks don't. And the whole town is one file, so any council can bring its own. Civil defence for the 2020s."* |
 
-**If there's time or a question:** turn the phone off to show **Silence as Signal** (a device that stops checking in is itself evidence). Speak a report with **offline voice** ("Substation South is down, I can see it"). Show a **learned** backup time.
+**If you run long, cut in this order:** the Learned tag in beat 9 (keep voice), Go there in beat 11 (keep "It's been fixed"), What-if in beat 7. Never cut beats 2, 3, 5 or 7: they carry CP6. You have about 20 seconds spare.
+
+**If a question comes up:** show the Cascade lens for any service, or the Reports log with who each report has reached.
 
 ---
 
@@ -98,7 +109,6 @@ Each beat names the resilience goal it proves. Say the line in *italics*.
 |---|---|
 | **Going Dark** | Resilience has to survive the failure it measures. Report, predict and share all work with no internet, grid or signal. **Proven on two real devices** (tablet ↔ phone over Bluetooth / Wi-Fi Direct, both ways, with photos). |
 | **Intelligence Evolved** | Resilience needs a full intelligence cycle. **Direction:** check requests. **Collection:** METHANE reports, voice, heartbeats. **Processing:** source grading, merging, decay. **Analysis:** cascade engine, corroboration, single points of failure, Fix This First, self-correcting predictions. **Dissemination:** mesh, dashboard, receipts, SITREP. |
-| **No Time to Lie** | Misinformation cascades like a failure. Source grading and corroboration stop one false report from triggering a false cascade. |
 | **Most On-Theme (Cold War)** | Britain's Royal Observer Corps and civil-defence wardens reported from the field because the networks were expected to fail. That is the original resilience question, "what survives when the lights go out?" Hence **Form CD-1**, the **Four-Minute Warning** board and the teleprinter feed. |
 
 ---
