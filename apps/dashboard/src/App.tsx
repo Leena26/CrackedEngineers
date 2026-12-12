@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { NodeId } from "@domino/mock";
-import { useDominoState } from "./data/useDominoState";
+import type { NodeId } from "@domino/engine";
+import { useDominoState, useInternetCheck } from "./data/useDominoState";
 import { Graph } from "./components/Graph";
 import { DevicesPanel, LensPanel, StagesPanel, Timeline } from "./components/Panels";
 
@@ -19,6 +19,7 @@ const lensFromHash = (): Lens => {
 
 export default function App() {
   const view = useDominoState();
+  const internet = useInternetCheck();
   const [lens, setLensState] = useState<Lens>(lensFromHash);
   const [selected, setSelected] = useState<NodeId | null>(null);
 
@@ -46,7 +47,10 @@ export default function App() {
             {view.connected ? "● BASE STATION LINKED" : "○ BASE STATION LOST · retrying"}
           </span>
         )}
-        <span className="badge offline">No internet in use · LAN only</span>
+        <span className={`badge offline ${internet === "online" ? "warn" : ""}`}>
+          {internet === "online" ? "Internet reachable · not used · LAN only"
+            : internet === "offline" ? "No internet in use · LAN only" : "Checking network…"}
+        </span>
       </header>
 
       <nav className="lenses">

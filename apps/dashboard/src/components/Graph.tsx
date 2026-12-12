@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import cytoscape, { type Core } from "cytoscape";
-import type { NodeId } from "@domino/mock";
+import type { NodeId } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { countdown } from "../format";

@@ -21,6 +21,7 @@ html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(-
 .scenario { color: var(--muted); font-size: 13px; }
 .badge { padding: 4px 10px; border: 1px solid; font-size: 13px; letter-spacing: 1px; }
 .badge.offline { margin-left: auto; color: var(--green); border-color: var(--green); }
+.badge.offline.warn { color: var(--amber); border-color: var(--amber); }
 .badge.mock { color: var(--amber); border-color: var(--amber); }
 .badge.live { color: var(--green); border-color: var(--green); }
 .badge.down { color: var(--red); border-color: var(--red); }

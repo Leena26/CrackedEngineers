@@ -9,7 +9,9 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
+    "@domino/engine": "*",
     "@domino/mock": "*",
+    "@domino/scenario": "*",
     "cytoscape": "^3.30.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

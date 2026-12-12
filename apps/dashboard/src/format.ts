@@ -1,4 +1,4 @@
-import type { NodeId, Scenario } from "@domino/mock";
+import type { NodeId, Scenario } from "@domino/engine";
 
 export const nameOf = (s: Scenario, id: NodeId) => s.nodes.find((n) => n.id === id)?.name ?? id;
 

@@ -1,4 +1,4 @@
-import type { NodeId } from "@domino/mock";
+import type { NodeId } from "@domino/engine";
 import type { DominoView } from "../data/useDominoState";
 import type { Lens } from "../App";
 import { ago, clock, countdown, nameOf } from "../format";

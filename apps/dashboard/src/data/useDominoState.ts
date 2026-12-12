@@ -1,32 +1,72 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  buildMock, manchester, mockConfidence, mockSpof,
-  type DominoEvent, type MockScript, type MockSnapshot, type NodeId, type NodeState, type Prediction,
-} from "@domino/mock";
+  computeCascade, deriveState, inferSilence, restorationPlan, singlePointsOfFailure, stateAfterRepair,
+  type DominoEvent, type NodeId, type NodeState, type Prediction, type RestorationEntry, type Scenario,
+  type SilenceEntry, type SpofEntry,
+} from "@domino/engine";
+import { manchester } from "@domino/scenario";
+import { buildMock, type MockScript } from "@domino/mock";
 
-export type DominoView = MockSnapshot & {
+/** Everything the UI renders. Same shape whether it came from the engine or the mock. */
+export interface DominoSnapshot {
+  scenario: Scenario;
+  events: DominoEvent[];
+  state: Record<NodeId, NodeState>;
+  predictions: Record<NodeId, Prediction>;
+  spof: SpofEntry[];
+  restoration: RestorationEntry[];
+  silence: SilenceEntry[];
+  /** Predictions if the top restoration item were repaired now (before/after view). */
+  predictionsAfterFix: Record<NodeId, Prediction>;
+}
+
+export type DominoView = DominoSnapshot & {
   now: number;
   source: "mock" | "live";
   /** live mode only: is the /live WebSocket connected? */
   connected?: boolean;
+  /** When the last /live message arrived (drives the Processing/Dissemination lights). */
+  lastMessageAt?: number;
 };
 
 const params = new URLSearchParams(location.search);
 
+/** Silence threshold. 3 min per plan; ?silence=30 (seconds) for the demo, and say so. */
+const SILENCE_MS = Number(params.get("silence") ?? 180) * 1000;
+
 /**
  * THE one place components get data from.
- *   ?source=mock (default)  ?mock=healthy|substation
- *   ?source=live            WebSocket /live on this host (or ?base=192.168.x.x:8080)
+ *   default / ?source=live  WebSocket /live on this host (or ?base=192.168.x.x:8080) + real engine
+ *   ?source=mock            canned data, no base station needed  (?mock=healthy|substation)
  */
 export function useDominoState(): DominoView {
-  const source = params.get("source") === "live" ? "live" : "mock";
+  const source = params.get("source") === "mock" ? "mock" : "live";
   const now = useClock();
   const live = useLiveEvents(source === "live");
   const startedAt = useRef(Date.now() - 5 * 60_000);
+  const spof = useMemo(() => singlePointsOfFailure(manchester), []);
 
-  if (source === "live") return { ...analyse(live.events, now), now, source, connected: live.connected };
-  const script = (params.get("mock") as MockScript) || "substation";
-  return { ...buildMock(script, now, startedAt.current), now, source };
+  if (source === "mock") {
+    const script = (params.get("mock") as MockScript) || "substation";
+    return { ...buildMock(script, now, startedAt.current), now, source };
+  }
+  return {
+    ...analyse(manchester, live.events, now, spof),
+    now, source, connected: live.connected, lastMessageAt: live.lastMessageAt,
+  };
+}
+
+/** Run the shared engine over the event log. ~13 nodes, so recomputing every second is cheap. */
+export function analyse(scenario: Scenario, events: DominoEvent[], now: number, spof: SpofEntry[]): DominoSnapshot {
+  const state = deriveState(scenario, events, now);
+  const predictions = computeCascade(scenario, state, now);
+  const restoration = restorationPlan(scenario, state, now);
+  const silence = inferSilence(scenario, events, now, { thresholdMs: SILENCE_MS });
+  const top = restoration[0];
+  const predictionsAfterFix = top
+    ? computeCascade(scenario, stateAfterRepair(scenario, state, top.nodeId, now), now)
+    : predictions;
+  return { scenario, events, state, predictions, spof, restoration, silence, predictionsAfterFix };
 }
 
 function useClock() {
@@ -42,6 +82,7 @@ function useClock() {
 function useLiveEvents(enabled: boolean) {
   const [events, setEvents] = useState<DominoEvent[]>([]);
   const [connected, setConnected] = useState(false);
+  const [lastMessageAt, setLastMessageAt] = useState<number>();
 
   useEffect(() => {
     if (!enabled) return;
@@ -56,7 +97,10 @@ function useLiveEvents(enabled: boolean) {
       ws.onopen = () => setConnected(true);
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
-        if (msg.type === "log" && Array.isArray(msg.events)) setEvents(msg.events);
+        if (msg.type === "log" && Array.isArray(msg.events)) {
+          setEvents(msg.events);
+          setLastMessageAt(Date.now());
+        }
       };
       ws.onclose = () => {
         setConnected(false);
@@ -67,45 +111,36 @@ function useLiveEvents(enabled: boolean) {
     return () => { stopped = true; clearTimeout(retry); ws?.close(); };
   }, [enabled]);
 
-  return { events, connected };
+  return { events, connected, lastMessageAt };
 }
 
 /**
- * ENGINE SWAP POINT. When @domino/engine lands, replace the body with:
- *   const state = deriveState(scenario, events, now);
- *   const predictions = computeCascade(scenario, state, now);
- *   const spof = singlePointsOfFailure(scenario);
- *   const restoration = restorationPlan(scenario, state, now);
- *   const silence = inferSilence(scenario, events, now, {});
- * Until then: latest report wins, no cascade predictions (only reported status).
+ * "No internet in use" must be true, not decoration (plan.md Phase 2):
+ * navigator.onLine plus a probe to an outside URL every 30 s.
+ * Returns "offline" (good for the demo), "online" (internet reachable, though we don't use it) or "checking".
  */
-function analyse(events: DominoEvent[], now: number): MockSnapshot {
-  const scenario = manchester;
-  const sorted = [...events].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-  const lastReset = sorted.map((e) => e.kind).lastIndexOf("reset");
-  const active = sorted.slice(lastReset + 1);
-
-  const state: Record<NodeId, NodeState> = Object.fromEntries(
-    scenario.nodes.map((n) => [n.id, { status: "working", confidence: 1 } as NodeState]),
-  );
-  for (const e of active) {
-    if (e.kind === "report")
-      state[e.nodeId] = { status: e.status, reportedAt: e.ts, byDevice: e.deviceId, confidence: mockConfidence(now - e.ts) };
-    if (e.kind === "restored")
-      state[e.nodeId] = { status: "working", reportedAt: e.ts, byDevice: e.deviceId, confidence: mockConfidence(now - e.ts) };
-  }
-
-  const predictions: Record<NodeId, Prediction> = Object.fromEntries(
-    scenario.nodes.map((n) => {
-      const s = state[n.id];
-      const p: Prediction = { status: s.status, cause: s.status === "failed" ? [n.id] : [], inferred: false };
-      if (s.status === "failed") p.failAt = s.reportedAt;
-      return [n.id, p];
-    }),
-  );
-
-  return {
-    scenario, events: sorted, state, predictions, spof: mockSpof,
-    restoration: [], silence: [], predictionsAfterFix: predictions,
-  };
+export function useInternetCheck(): "offline" | "online" | "checking" {
+  const [status, setStatus] = useState<"offline" | "online" | "checking">("checking");
+  useEffect(() => {
+    let alive = true;
+    const probe = async () => {
+      if (!navigator.onLine) { if (alive) setStatus("offline"); return; }
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3000);
+      try {
+        await fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store", signal: ctrl.signal });
+        if (alive) setStatus("online");
+      } catch {
+        if (alive) setStatus("offline");
+      } finally {
+        clearTimeout(t);
+      }
+    };
+    probe();
+    const i = setInterval(probe, 30_000);
+    window.addEventListener("online", probe);
+    window.addEventListener("offline", probe);
+    return () => { alive = false; clearInterval(i); window.removeEventListener("online", probe); window.removeEventListener("offline", probe); };
+  }, []);
+  return status;
 }
