@@ -6,12 +6,22 @@ import { buildLog, DetailsSheet, ReportsLog, type DetailsInput } from "./ui/repo
 import { CorroBadge, GoThere, TaskStrip, type GoTarget } from "./ui/intel";
 import { buzz, clack, RIPPLE_STEP_MS, rippleOrder } from "./ui/ripple";
 import { COLUMNS, fmtAbout, fmtAgo, GROUPS, STATUS_WORD } from "./ui/format";
+import { MicIcon, VoiceSheet, type VoiceReport } from "./ui/voice";
+import { defaultRecognizer, type SpeechRecognizer } from "./plugins/speech";
 
 interface Banner {
   id: number;
   text: string;
   undo?: () => void;
   details?: () => void;
+}
+/** A report just filed, waiting for its optional details. */
+interface Filed {
+  nodeId: NodeId;
+  status: "working" | "struggling" | "failed";
+  number: number;
+  eventId: string;
+  prev: NodeState;
 }
 interface Toast {
   id: number;
@@ -22,7 +32,7 @@ interface Toast {
  * Field app for a lay user: see the state of local services, report what you see.
  * Analysis (weak spots, repair ranking, what-if, metrics) lives on the web dashboard.
  */
-export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Scenario }) {
+export function App({ rt, scenario: baseScenario, recognizer }: { rt: Runtime; scenario: Scenario; recognizer?: SpeechRecognizer }) {
   const [, force] = useState(0);
   const rerender = useCallback(() => force((x) => x + 1), []);
   const [now, setNow] = useState(Date.now());
@@ -32,13 +42,9 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [flash, setFlash] = useState<Set<NodeId>>(new Set());
   const [menu, setMenu] = useState(false);
-  const [details, setDetails] = useState<{
-    nodeId: NodeId;
-    status: "working" | "struggling" | "failed";
-    number: number;
-    eventId: string;
-    prev: NodeState;
-  } | null>(null);
+  const [details, setDetails] = useState<Filed | null>(null);
+  const [voice, setVoice] = useState(false);
+  const speech = useMemo(() => recognizer ?? defaultRecognizer(), [recognizer]);
   const [log, setLog] = useState<{ onlyNode?: NodeId } | null>(null);
   const [goTo, setGoTo] = useState<GoTarget | null>(null);
   /** Reports from other devices since the log was last opened. */
@@ -272,25 +278,40 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
    * dominoes fall and the receipt banner shows. OK reports need no details.
    */
   function file(nodeId: NodeId, status: "working" | "struggling" | "failed") {
-    const prev = states[nodeId];
-    const number = nextNumber();
-    const ev = store.append({ kind: "report", nodeId, status });
+    const f = fileReport(nodeId, status);
     setSelected(null);
-    const receipt = () =>
-      showBanner(`Report No. ${String(number).padStart(4, "0")} filed. ${afterReport(nodeId, status)}`, () => undoTo(nodeId, prev));
-    if (status === "working") return receipt();
-    setDetails({ nodeId, status, number, eventId: ev.id, prev });
+    if (status === "working") return completeReport(f);
+    setDetails(f);
   }
 
   /** Close the details form (saved or skipped), then play the ripple and show the receipt. */
   function finishDetails(d?: DetailsInput) {
     if (!details) return;
-    const { nodeId, status, number, eventId, prev } = details;
+    setDetails(null);
+    completeReport(details, d);
+  }
+
+  /** A checked voice report: filed and completed in one go, with what was heard as its details. */
+  function fileVoice(r: VoiceReport) {
+    setVoice(false);
+    completeReport(fileReport(r.nodeId, r.status), { ...(r.details ? { details: r.details } : {}), ...(r.note ? { note: r.note } : {}) });
+  }
+
+  /** Step 1 of every report: append it to the log. */
+  function fileReport(nodeId: NodeId, status: "working" | "struggling" | "failed"): Filed {
+    const prev = states[nodeId];
+    const number = nextNumber();
+    const ev = store.append({ kind: "report", nodeId, status });
+    return { nodeId, status, number, eventId: ev.id, prev };
+  }
+
+  /** Step 2: add any details as a fuller copy, then the domino ripple and the receipt. */
+  function completeReport(f: Filed, d?: DetailsInput) {
+    const { nodeId, status, number, eventId, prev } = f;
     const ids = [eventId];
-    const hasAny = d && (d.note || d.backupRunning !== undefined || d.details || d.photo);
+    const hasAny = !!d && !!(d.note || d.backupRunning !== undefined || d.details || d.photo);
     // Details never edit the log: they add a fuller copy of the same report.
     if (hasAny) ids.push(store.append({ kind: "report", nodeId, status, detailsFor: eventId, ...d }).id);
-    setDetails(null);
     if (status === "failed") playRipple(nodeId, ids);
     showBanner(
       `Report No. ${String(number).padStart(4, "0")} filed${hasAny ? " with details" : ""}. ${afterReport(nodeId, status)}`,
@@ -335,7 +356,7 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
 
   // Android fires the tap that closes a pop-up again on whatever is underneath ("ghost tap").
   // Ignore taps on services for a moment after any pop-up closes.
-  const overlayOpen = !!(selected || menu || details || log || goTo || showSettings);
+  const overlayOpen = !!(selected || menu || details || log || goTo || showSettings || voice);
   const overlayClosedAt = useRef(0);
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -395,6 +416,7 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
         </div>
       </header>
 
+      <div className="alert-row">
       <div className={`alert alert-${alert.tone}`} data-testid="alert">
         <div className="alert-label">
           {alert.tone === "ok" ? "Situation" : "Warning"}
@@ -407,6 +429,14 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
             Ask someone to check
           </button>
         )}
+      </div>
+        <button className="voice-btn" onClick={() => setVoice(true)} data-testid="voice-btn">
+          <span className="voice-btn-icon"><MicIcon size={26} /></span>
+          <span className="voice-btn-text">
+            <span className="voice-btn-title">Say what you see</span>
+            <span className="voice-btn-sub">Speak your report · no internet needed</span>
+          </span>
+        </button>
       </div>
 
       <TaskStrip requests={requests} nodeById={nodeById} nameOf={(id) => store.nameOf(id)} me={store.identity.deviceId} now={now} onCheck={(id) => setSelected(id)} />
@@ -497,6 +527,17 @@ export function App({ rt, scenario: baseScenario }: { rt: Runtime; scenario: Sce
 
       {details && (
         <DetailsSheet node={nodeById.get(details.nodeId)!} number={details.number} status={details.status} onSave={finishDetails} onClose={() => finishDetails()} />
+      )}
+
+      {voice && (
+        <VoiceSheet
+          scenario={scenario}
+          recognizer={speech}
+          number={nextNumber()}
+          onFile={fileVoice}
+          onChange={(id) => { setVoice(false); setSelected(id); }}
+          onClose={() => setVoice(false)}
+        />
       )}
 
       {showSettings && <SettingsSheet rt={rt} onClose={() => { setShowSettings(false); rerender(); }} />}
