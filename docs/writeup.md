@@ -1,6 +1,6 @@
 # Domino: see what fails next, with no internet
 
-> **Entered for:** Main challenge (NCSC CP6, resilience across a "system of systems"), Going Dark, Intelligence Evolved, No Time to Lie, and Most On-Theme _(multi-track entry to be confirmed with the organisers)_.
+> **Entered for:** Main challenge (NCSC CP6, resilience across a "system of systems"), Going Dark, Intelligence Evolved, and Most On-Theme _(multi-track entry to be confirmed with the organisers)_.
 > **Links:** repo `main` branch · pitch site `demo/index.html` (live at https://mideyy7.github.io/domino-pitch/) · demo video: _[add link at checkpoint D]_
 
 ## The problem
@@ -52,17 +52,6 @@ The whole loop of report, predict and share works with **no internet, no grid po
 | **Process** | **Source grading.** "How do you know?" is answered *I can see it myself* / *Someone told me* / *Not sure*, and shown as **Seen first-hand / Second-hand / Unconfirmed**. Event logs from many devices are merged and de-duplicated. **Confidence decay**: a report starts to fade after 10 minutes and bottoms out after an hour, so stale information is not over-trusted. |
 | **Analyse** | **Corroboration**: each service shows whether its status is **confirmed** by two or more independent devices, rests on **one second-hand report** (unverified), or is **disputed** by another device. Also the cascade engine with a reason for every prediction, Single Points of Failure, Fix This First, what-if, and **Silence as Signal**: a device that stops checking in is itself evidence, so the services it reported on are flagged "possibly failed (inference)". |
 | **Disseminate** | Device-to-device mesh to every tablet in range, and the control-room dashboard. **Delivery receipts** show who has each report, so the sender knows it got through. **SITREP** turns the picture into a short report anyone can read out, identical on every device. |
-
-## No Time to Lie: is it real?
-
-In a crisis, rumours cascade like failures. Domino treats every report as **evidence from a source**, not as the truth:
-
-- **Source grading** on every report: seen first-hand, second-hand, or not sure. A photo counts as first-hand.
-- **Corroboration** per service: **Confirmed by 2 devices** / **Unverified · second-hand only** / **Disputed: Phone 1 says OK**. A device repeating itself is still one voice.
-- **A lone second-hand report doesn't look like fact.** If a failure rests on one second-hand report, the warning is tagged **UNVERIFIED**, the knock-on services are hatched with "if the unverified report is true", and a one-tap **Ask someone to check** sends a check request to the nearest devices.
-- **Confidence decay** makes old reports fade, so yesterday's rumour doesn't outlive the facts.
-
-The rumour is defeated on screen: someone files a second-hand "hospital has failed", it shows as **Unverified**, a check is requested, a responder on site reports **OK** with a photo, and the hospital shows **Disputed** until the picture is clear.
 
 ## Cold War framing
 
